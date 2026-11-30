@@ -3,6 +3,8 @@ import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Download, Fil
 import { siteConfig } from './config/site.config'
 import { scheduleOptions, undecidedScheduleLabel } from './config/schedule.config'
 import { getAdminStatus, getSurveySettings, listAllSurveys, updateSurveySettings, type StudentSurveyRow, type SurveySettings } from './lib/survey-api'
+import { approveSurvey, listStudentProfiles, type StudentProfileRow } from './lib/student-api'
+import { AdminNavigation, AdminV2App } from './AdminV2'
 import { filterSurveys, getSurveyAnalytics, scoreFilterOptions, type SurveyFilters } from './lib/admin-analytics'
 import { downloadCsv, downloadExcel } from './lib/admin-export'
 import { supabase } from './lib/supabase'
@@ -73,6 +75,11 @@ export default function AdminApp() {
   const [exportBusy, setExportBusy] = useState(false)
   const [exportError, setExportError] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [studentProfiles, setStudentProfiles] = useState<StudentProfileRow[]>([])
+  const [v2Available, setV2Available] = useState(false)
+  const [approvalBusy, setApprovalBusy] = useState<string | null>(null)
+  const [approvalMessage, setApprovalMessage] = useState('')
+  const [approvalError, setApprovalError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const filteredRows = useMemo(() => filterSurveys(rows, filters), [rows, filters])
   const analytics = useMemo(() => getSurveyAnalytics(filteredRows), [filteredRows])
@@ -121,6 +128,32 @@ export default function AdminApp() {
     })()
     return () => { active = false }
   }, [authState, refreshKey])
+
+  useEffect(() => {
+    if (authState !== 'ready') return
+    let active = true
+    void listStudentProfiles().then((profiles) => {
+      if (active) { setStudentProfiles(profiles); setV2Available(true) }
+    }).catch(() => {
+      // The existing survey dashboard remains available before the V2 migration.
+      if (active) { setStudentProfiles([]); setV2Available(false) }
+    })
+    return () => { active = false }
+  }, [authState, refreshKey])
+
+  async function approveStudent(row: StudentSurveyRow) {
+    if (approvalBusy) return
+    setApprovalBusy(row.id)
+    setApprovalMessage('')
+    setApprovalError('')
+    try {
+      const id = await approveSurvey(row.id)
+      setApprovalMessage(`Đã tạo hồ sơ cho ${row.nickname}.`)
+      window.location.assign(`/admin/students/${id}`)
+    } catch (cause) {
+      setApprovalError(cause instanceof Error ? cause.message : 'Chưa duyệt được khảo sát này.')
+    } finally { setApprovalBusy(null) }
+  }
 
   useEffect(() => {
     if (authState !== 'ready') return
@@ -208,6 +241,8 @@ export default function AdminApp() {
   if (authState === 'signed-out') return <div className="admin-auth-page"><form className="admin-auth-card" onSubmit={signIn}><div className="admin-auth-icon"><ShieldCheck size={28} /></div><span className="admin-eyebrow">{siteConfig.name} · {siteConfig.course}</span><h1>Đăng nhập quản trị</h1><p>Chỉ tài khoản đã được cấp quyền trong Supabase mới xem được khảo sát.</p><label htmlFor="admin-email">Email</label><input id="admin-email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /><label htmlFor="admin-password">Mật khẩu</label><input id="admin-password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />{authError && <div className="admin-error" role="alert">{authError}</div>}<button className="admin-primary" disabled={authBusy} type="submit">{authBusy ? 'Đang đăng nhập...' : 'Đăng nhập'}</button></form></div>
   if (authState === 'forbidden') return <div className="admin-auth-page"><div className="admin-auth-card"><LockKeyhole size={34} /><h1>Không có quyền quản trị</h1><p>Tài khoản này chưa được cấp quyền trong bảng admin_users.</p>{authError && <div className="admin-error" role="alert">{authError}</div>}<button type="button" className="admin-secondary" onClick={signOut}>Đăng xuất</button></div></div>
 
+  if (window.location.pathname.replace(/\/$/, '') !== '/admin') return <AdminV2App email={adminEmail} onSignOut={() => void signOut()} />
+
   return <div className="admin-shell">
     <header className="admin-header">
       <div className="admin-header-inner">
@@ -215,6 +250,7 @@ export default function AdminApp() {
         <div className="admin-header-actions"><span className="admin-email">{adminEmail}</span><button type="button" onClick={signOut}><LogOut size={17} /> Đăng xuất</button></div>
       </div>
     </header>
+    <AdminNavigation />
     <main className="admin-main">
       <div className="admin-page-head">
         <div><span className="admin-eyebrow"><ShieldCheck size={15} /> KHU VỰC QUẢN TRỊ</span><h1>Admin Dashboard</h1><p>Quản lý đợt khảo sát và xem câu trả lời của các em.</p></div>
@@ -226,6 +262,8 @@ export default function AdminApp() {
         <div className="admin-summary-card"><div className="admin-summary-icon"><CalendarDays size={22} /></div><div><span>Trạng thái khảo sát</span><strong className={settings?.is_open ? 'admin-open' : 'admin-closed'}>{settings?.is_open ? 'Đang mở' : 'Đang đóng'}</strong></div></div>
         <div className="admin-summary-card"><div className="admin-summary-icon"><Check size={22} /></div><div><span>Cập nhật gần nhất</span><strong className="admin-summary-date">{settings ? formatDate(settings.updated_at) : '—'}</strong></div></div>
       </div>
+
+      {v2Available && <section className="v2-class-overview" aria-labelledby="v2-class-heading"><div className="v2-section-head"><div><h2 id="v2-class-heading">Học sinh K12</h2><p>Hồ sơ đã duyệt và trạng thái tài khoản.</p></div><a href="/admin/students">Quản lý học sinh →</a></div><div className="v2-stats-grid"><div className="v2-stat"><span>Tổng hồ sơ</span><strong>{studentProfiles.length}</strong></div><div className="v2-stat"><span>Đang học</span><strong>{studentProfiles.filter((row) => row.status === 'active').length}</strong></div><div className="v2-stat"><span>Chờ kích hoạt</span><strong>{studentProfiles.filter((row) => row.status === 'pending').length}</strong></div><div className="v2-stat"><span>Tạm khóa</span><strong>{studentProfiles.filter((row) => row.status === 'suspended').length}</strong></div></div></section>}
 
       <section className="admin-panel admin-filters" aria-labelledby="filter-heading">
         <div className="admin-panel-heading"><div><h2 id="filter-heading">Tìm kiếm và lọc</h2><p>Thống kê và file xuất áp dụng cho kết quả đang lọc.</p></div><strong className="admin-filter-count">{filteredRows.length} / {rows.length} câu trả lời</strong></div>
@@ -249,7 +287,7 @@ export default function AdminApp() {
       </section>
 
       <div className="admin-grid">
-        <section className="admin-panel admin-settings">
+        <section id="settings" className="admin-panel admin-settings">
           <div className="admin-panel-heading"><div><h2>Cấu hình nhận khảo sát</h2><p>Thay đổi được lưu trực tiếp vào database.</p></div></div>
           <form onSubmit={saveSettings}>
             <label className="admin-switch-row"><span><strong>Nhận câu trả lời mới</strong><small>Đóng để chặn lượt gửi mới, kể cả khi gọi API trực tiếp.</small></span><input type="checkbox" checked={isOpen} onChange={(event) => { setIsOpen(event.target.checked); setSettingsMessage('') }} /><span className="admin-switch-track" aria-hidden="true" /></label>
@@ -262,14 +300,19 @@ export default function AdminApp() {
           </form>
         </section>
 
-        <section className="admin-panel admin-surveys">
+        <section id="surveys" className="admin-panel admin-surveys">
           <div className="admin-panel-heading"><div><h2>Câu trả lời khảo sát</h2><p>Chỉ tài khoản admin được phép xem.</p></div><div className="admin-export-actions"><button type="button" className="admin-secondary" disabled={!filteredRows.length || rowsBusy || exportBusy} onClick={() => downloadCsv(filteredRows)}><Download size={17} /> Xuất CSV</button><button type="button" className="admin-secondary" disabled={!filteredRows.length || rowsBusy || exportBusy} onClick={() => void exportExcel()}><FileSpreadsheet size={17} /> {exportBusy ? 'Đang xuất...' : 'Xuất Excel'}</button></div></div>
           {exportError && <div className="admin-error" role="alert">{exportError}</div>}
           {rowsError && <div className="admin-error" role="alert">{rowsError}</div>}
+          {approvalError && <div className="admin-error" role="alert">{approvalError}</div>}
+          {approvalMessage && <div className="admin-success" role="status">{approvalMessage}</div>}
           {rowsBusy ? <p className="admin-empty">Đang tải câu trả lời...</p> : visibleRows.length === 0 ? <p className="admin-empty">{rows.length ? 'Không có câu trả lời khớp bộ lọc.' : 'Chưa có câu trả lời nào.'}</p> : <div className="admin-survey-list">{visibleRows.map((row) => <article className="admin-survey-card" key={row.id}>
             <div className="admin-survey-meta"><div className="admin-student-avatar">{row.nickname.slice(0, 1).toUpperCase()}</div><div><h3>{row.nickname}</h3><span>{formatDate(row.created_at)}</span></div></div>
             <div className="admin-survey-tags"><span>{row.daily_study_minutes} phút/ngày</span><span>Toán {row.math_score}/10</span></div>
             <button type="button" className="admin-detail-button" aria-expanded={selectedId === row.id} onClick={() => setSelectedId(selectedId === row.id ? null : row.id)}>{selectedId === row.id ? 'Ẩn chi tiết' : 'Xem chi tiết'}</button>
+            {v2Available && <div className="v2-survey-approval">{studentProfiles.find((profile) => profile.survey_id === row.id)
+              ? <a href={`/admin/students/${studentProfiles.find((profile) => profile.survey_id === row.id)!.id}`}>Đã duyệt · Xem hồ sơ</a>
+              : <button type="button" className="admin-secondary" disabled={Boolean(approvalBusy)} onClick={() => void approveStudent(row)}>{approvalBusy === row.id ? 'Đang duyệt...' : 'Duyệt học sinh'}</button>}</div>}
             {selectedId === row.id && <SurveyDetail survey={row} />}
           </article>)}</div>}
           <div className="admin-pagination"><span>{filteredRows.length ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, filteredRows.length)} / ${filteredRows.length}` : '0 câu trả lời'}</span><div><button type="button" disabled={page === 0 || rowsBusy} onClick={() => { setSelectedId(null); setPage((current) => current - 1) }} aria-label="Trang trước"><ChevronLeft size={18} /></button><button type="button" disabled={(page + 1) * pageSize >= filteredRows.length || rowsBusy} onClick={() => { setSelectedId(null); setPage((current) => current + 1) }} aria-label="Trang sau"><ChevronRight size={18} /></button></div></div>

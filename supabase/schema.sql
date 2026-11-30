@@ -121,7 +121,7 @@ begin
       and policyname not in (
         'admin_users_read_self', 'survey_settings_public_read',
         'survey_settings_admin_update', 'student_surveys_insert_when_open',
-        'student_surveys_admin_read'
+        'student_surveys_admin_read', 'student_surveys_student_read_own'
       )
   ) then
     raise exception 'Unexpected RLS policy on K12 tables. Review policies before applying schema.sql.';
@@ -138,6 +138,7 @@ begin
         or (tablename = 'survey_settings' and policyname = 'survey_settings_admin_update' and cmd <> 'UPDATE')
         or (tablename = 'student_surveys' and policyname = 'student_surveys_insert_when_open' and cmd <> 'INSERT')
         or (tablename = 'student_surveys' and policyname = 'student_surveys_admin_read' and cmd <> 'SELECT')
+        or (tablename = 'student_surveys' and policyname = 'student_surveys_student_read_own' and cmd <> 'SELECT')
       )
   ) then
     raise exception 'K12 RLS policy has an unexpected command. Review policies before applying schema.sql.';

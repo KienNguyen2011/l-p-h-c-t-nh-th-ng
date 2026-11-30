@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Check, Clock3, Heart, Pencil, RotateCcw, Sparkles, Trophy } from 'lucide-react'
 import { siteConfig } from './config/site.config'
@@ -8,11 +8,12 @@ import { scheduleOptions, undecidedScheduleLabel } from './config/schedule.confi
 import { mathTopicGroups } from './config/math-topics.config'
 import { getScoreFeedback } from './config/score-feedback.config'
 import { clearSurvey, newSurvey, readCompleted, readDraft, readSubmitted, saveDraft, saveSubmitted } from './lib/storage'
-import AdminApp from './AdminApp'
 import { getSurveySettings, submitSurvey, SurveyClosedError, DuplicateSurveyError } from './lib/survey-api'
 import type { StudentSurvey } from './types'
 
 const introCount = 3
+const AdminApp = lazy(() => import('./AdminApp'))
+const StudentApp = lazy(() => import('./StudentApp'))
 const reviewStep = introCount + surveyQuestions.length
 const completeStep = reviewStep + 1
 
@@ -221,5 +222,8 @@ function SurveyApp() {
 }
 
 export default function App() {
-  return window.location.pathname.replace(/\/$/, '') === '/admin' ? <AdminApp /> : <SurveyApp />
+  const path = window.location.pathname.replace(/\/$/, '')
+  if (path === '/admin' || path.startsWith('/admin/')) return <Suspense fallback={<div role="status">Đang tải khu vực quản trị...</div>}><AdminApp /></Suspense>
+  if (path === '/student' || path.startsWith('/student/')) return <Suspense fallback={<div role="status">Đang tải góc học tập...</div>}><StudentApp /></Suspense>
+  return <SurveyApp />
 }

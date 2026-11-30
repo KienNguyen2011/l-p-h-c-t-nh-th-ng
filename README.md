@@ -2,6 +2,12 @@
 
 Website khảo sát đầu vào môn Toán cho học sinh lớp 9. Giai đoạn 2 bổ sung gửi câu trả lời lên Supabase, trạng thái mở/đóng khảo sát và khu vực quản trị tại `/admin`.
 
+## K12 V2.0 đang phát triển
+
+Nhánh `feature/student-management-v2` bổ sung hồ sơ học sinh, lời mời Auth, quản lý từng em, cổng học sinh và thống kê học tập thực tế. Migration V2 **chưa chạy trên Supabase production**; các route mới cần migration và biến môi trường server trước khi sử dụng thật. Không mở đăng ký công khai.
+
+Xem [hướng dẫn kỹ thuật V2](docs/k12-v2.md) để biết kiến trúc, cấu hình Supabase/Vercel, quy trình mời học sinh, kiểm thử, sao lưu và triển khai an toàn. Bản phát triển này chưa được merge, push hoặc deploy.
+
 ## Thiết lập Supabase
 
 1. Trong thư mục dự án, điền **hai biến** vào `.env.local` theo [.env.example](.env.example):
@@ -82,7 +88,7 @@ Script kiểm tra URL project và trạng thái mở trước khi ghi, đi qua 8
 
 Sau phép thử, lọc `TEST_K12_` trên dashboard để kiểm tra ba bản ghi và thống kê. **Đóng khảo sát trước khi dọn dữ liệu**, rồi kiểm tra và chạy `.local-k12/cleanup-tests-k12.sql` trong SQL Editor của project K12. Nếu script dừng giữa chừng, vẫn kiểm tra manifest và chạy file dọn dữ liệu để xử lý các lượt đã gửi. Tải lại dashboard và xác nhận không còn các UUID thử nghiệm. Không dùng lệnh xóa theo nickname chung cho dữ liệu khác.
 
-`vercel.json` chuẩn bị route `/admin` cho lần triển khai Vercel sau này. Dự án hiện chưa tự triển khai lên Vercel.
+`vercel.json` hỗ trợ tải lại trực tiếp các route SPA trên Vercel. Bản V2 của nhánh tính năng này chưa được triển khai.
 
 ## Chuẩn bị GitHub và Vercel
 
