@@ -50,3 +50,16 @@ test('đánh giá chủ đề chỉ dùng bản thực tế mới nhất; không
   assert.equal(result.latestTopics.length, 1)
   assert.equal(result.latestTopics[0].assessed_score, 7)
 })
+
+test('ngày trước khi tham gia không làm tỷ lệ vượt 100%, ngày tương lai không được tính', () => {
+  const result = getProgress([
+    session('2026-11-27', 10, 10, 1, null),
+    session('2026-11-28', 10, 10, 1, null),
+    session('2026-11-30', 10, 10, 1, null),
+    session('2026-12-02', 10, 10, 1, null),
+  ], [], '2026-11-30T08:00:00Z', fixedNow)
+  assert.equal(result.daysStudied, 3)
+  assert.equal(result.completedGoalDays, 1)
+  assert.equal(result.dailyGoalRate, 1 / 2)
+  assert.equal(result.lastStudyDate, '2026-11-30')
+})

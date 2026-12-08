@@ -1,0 +1,44 @@
+# Nguồn học liệu Toán 9 và ôn thi lớp 10
+
+**Cập nhật:** 08/12/2026 (Asia/Ho_Chi_Minh). **Phạm vi:** K12, môn Toán. Đây là danh mục tham khảo nội bộ, không phải giấy phép tái xuất bản.
+
+## Trạng thái kiểm kê
+
+- Đã tìm thấy **13 PDF, tổng 1.040 trang** theo metadata trong `learning-resources/` do chủ dự án cung cấp. Đã mở, trích văn bản trang đầu/mục lục và xem ảnh trang đầu của cả 13 tệp; với tài liệu Thầy Cường Pleiku đã rà thêm các tiêu đề xuyên suốt 143 trang. **Chưa đọc và kiểm chứng từng bài trong toàn bộ 1.040 trang.**
+- Đã truy cập trang [Tài liệu Toán ôn thi vào lớp 10 của ToanMath](https://thcs.toanmath.com/tai-lieu-toan-on-thi-vao-lop-10) và các bài giới thiệu tương ứng. Tên và số trang của 11 PDF tương ứng với danh mục web; chưa đối chiếu mã băm để khẳng định tệp local chính là bản tải từ các trang đó.
+- Chưa dùng bất kỳ câu hỏi, hình vẽ hoặc lời giải nào từ PDF để xuất bản trong K12. Chưa xác minh điều khoản cho phép tái sử dụng của các tài liệu. Hướng sử dụng hiện tại: **đọc làm tham khảo nội bộ, tự biên soạn nội dung mới và dẫn liên kết đến trang gốc**.
+- Hai PDF của Nguyễn Đăng Khoa và Thầy Cường Pleiku có trong thư mục local; nguồn tải chính thức và quyền phân phối chưa xác minh. Trang [Mê Toán giới thiệu tài liệu Nguyễn Đăng Khoa](https://metoan.com/post/kien-thuc-kinh-nghiem-trai-nghiem-lam-bai-hinh-hoc-toan-chung-cho-hoc-sinh-lop-9) và [bản đăng lại tài liệu học kì II trên Scribd](https://www.scribd.com/document/1075070929/Tai-Lieu-Hoc-Them-Mon-Toan-9-Sach-Ket-Noi-Tri-Thuc-Voi-Cuoc-Song-Hoc-Ki-2) là liên kết tham khảo, chưa chứng minh nơi phát hành gốc.
+
+## Danh mục từng tệp
+
+Trong cột “dạng / mức độ”, mức độ là **phân loại dự kiến cho K12** theo nội dung đã xem, chưa phải đánh giá toàn bộ bài tập. `CB` = cơ bản, `TH` = thông hiểu, `VD` = vận dụng, `NC` = nâng cao. Mọi PDF bên dưới đều ở trạng thái **có local; đã xem mẫu; chưa đọc hết; chưa dùng để biên soạn nội dung xuất bản**.
+
+| ID | Tên tài liệu và tệp local | Tác giả ghi trên bìa hoặc ToanMath | Trang | Chuyên đề, dạng bài / mức độ dự kiến | Nguồn tham khảo web |
+| --- | --- | --- | ---: | --- | --- |
+| S01 | Bài tập trắc nghiệm định dạng mới ôn thi lớp 10 (`bai-tap-trac-nghiem-dinh-dang-moi-on-thi-tuyen-sinh-vao-lop-10-mon-toan.pdf`) | MHP Math Education | 151 | 10 chương Toán 9; chọn đáp án, đúng/sai, trả lời ngắn; CB → NC, có hai tầng độ khó trên tài liệu | [ToanMath, 19/11/2026](https://thcs.toanmath.com/2026/11/bai-tap-trac-nghiem-dinh-dang-moi-on-thi-tuyen-sinh-vao-lop-10-mon-toan.html) |
+| S02 | Giải toán bằng cách lập phương trình, hệ phương trình (`chuyen-de-giai-toan-bang-cach-lap-phuong-trinh-he-phuong-trinh-on-thi-vao-lop-10-2.pdf`) | Đinh Việt | 53 | Toán chữ số, hình học, làm chung, năng suất, phần trăm; TH → VD | [ToanMath, 23/06/2026](https://thcs.toanmath.com/2026/06/chuyen-de-giai-toan-bang-cach-lap-phuong-trinh-he-phuong-trinh-on-thi-vao-lop-10-2.html) |
+| S03 | Chuyên đề hình học ôn thi lớp 10 (`chuyen-de-hinh-hoc-on-thi-tuyen-sinh-vao-lop-10-mon-toan.pdf`) | Đinh Việt | 63 | Tứ giác nội tiếp, góc, đồng dạng, trung điểm, vuông góc, song song, thẳng hàng; TH → NC | [ToanMath, 23/06/2026](https://thcs.toanmath.com/2026/06/chuyen-de-hinh-hoc-on-thi-tuyen-sinh-vao-lop-10-mon-toan.html) |
+| S04 | Hình thực tế nón, trụ, cầu (`chuyen-de-hinh-thuc-te-non-tru-cau-on-thi-tuyen-sinh-vao-lop-10-mon-toan.pdf`) | Đinh Việt | 25 | Nhận dạng khối, diện tích, thể tích, mô hình nước dâng; CB → VD | [ToanMath, 23/06/2026](https://thcs.toanmath.com/2026/06/chuyen-de-hinh-thuc-te-non-tru-cau-on-thi-tuyen-sinh-vao-lop-10-mon-toan.html) |
+| S05 | Rút gọn và các bài toán liên quan (`chuyen-de-rut-gon-va-cac-bai-toan-lien-quan-on-thi-tuyen-sinh-vao-lop-10.pdf`) | Đinh Việt | 59 | Rút gọn căn thức, điều kiện xác định, phương trình, bất phương trình, so sánh, min/max; TH → NC | [ToanMath, 23/06/2026](https://thcs.toanmath.com/2026/06/chuyen-de-rut-gon-va-cac-bai-toan-lien-quan-on-thi-tuyen-sinh-vao-lop-10.html) |
+| S06 | Thống kê và xác suất (`chuyen-de-thong-ke-va-xac-suat-on-thi-tuyen-sinh-vao-lop-10-mon-toan.pdf`) | Đinh Việt | 39 | Tần số, tần số tương đối, dữ liệu ghép nhóm, biểu đồ, không gian mẫu, xác suất; CB → VD | [ToanMath, 23/06/2026](https://thcs.toanmath.com/2026/06/chuyen-de-thong-ke-va-xac-suat-on-thi-tuyen-sinh-vao-lop-10-mon-toan.html) |
+| S07 | Ứng dụng min/max vào bài toán thực tế (`chuyen-de-ung-dung-min-max-giai-bai-toan-thuc-te-on-thi-tuyen-sinh-vao-lop-10.pdf`) | Đinh Việt | 50 | Lập mô hình, tối ưu lợi nhuận, hình học, một số bài quy hoạch tuyến tính; VD → NC. Chỉ dùng phần phù hợp lớp 9 | [ToanMath, 23/06/2026](https://thcs.toanmath.com/2026/06/chuyen-de-ung-dung-min-max-giai-bai-toan-thuc-te-on-thi-tuyen-sinh-vao-lop-10.html) |
+| S08 | Viète và ứng dụng (`chuyen-de-viete-va-ung-dung-on-thi-tuyen-sinh-vao-lop-10-mon-toan.pdf`) | Đinh Việt | 46 | Tổng/tích nghiệm, biểu thức đối xứng, lập phương trình, tham số, xét dấu; TH → NC | [ToanMath, 23/06/2026](https://thcs.toanmath.com/2026/06/chuyen-de-viete-va-ung-dung-on-thi-tuyen-sinh-vao-lop-10-mon-toan.html) |
+| S09 | Kiến thức, kinh nghiệm làm bài hình học lớp 9 (`kien-thuc-kinh-nghiem-trai-nghiem-lam-bai-hinh-hoc-toan-chung-cho-hoc-sinh-lop-9 (1).pdf`) | Nguyễn Đăng Khoa; bìa ghi sửa cuối 25/05/2025 | 40 | Lượng giác, đường tròn, tứ giác nội tiếp, cách vẽ hình và trình bày; CB → VD | [Bài giới thiệu trên Mê Toán](https://metoan.com/post/kien-thuc-kinh-nghiem-trai-nghiem-lam-bai-hinh-hoc-toan-chung-cho-hoc-sinh-lop-9); nguồn phát hành gốc chưa rõ |
+| S10 | Tài liệu học thêm Toán 9 Kết nối tri thức học kì II (`tai-lieu-hoc-them-mon-toan-9-sach-ket-noi-tri-thuc-voi-cuoc-song-hoc-ki-2 (1).pdf`) | Thầy Cường Pleiku; bìa ghi năm học 2026–2027 | 143 | `y=ax²`, phương trình bậc hai, Viète, lập phương trình, tần số, xác suất, góc/tứ giác nội tiếp, hình không gian; CB → VD | [Bản đăng lại trên Scribd](https://www.scribd.com/document/1075070929/Tai-Lieu-Hoc-Them-Mon-Toan-9-Sach-Ket-Noi-Tri-Thuc-Voi-Cuoc-Song-Hoc-Ki-2); nguồn phát hành gốc chưa rõ |
+| S11 | 108 bài bất đẳng thức THCS có lời giải (`tong-hop-108-bai-tap-bat-dang-thuc-toan-thcs-co-loi-giai-chi-tiet.pdf`) | Lê Trọng Hiếu, La Tuấn Khôi | 140 | Bất đẳng thức chọn lọc cho HSG/Toán chuyên; NC, chỉ tài liệu mở rộng | [ToanMath, 08/08/2026](https://thcs.toanmath.com/2026/08/tong-hop-108-bai-tap-bat-dang-thuc-toan-thcs-co-loi-giai-chi-tiet.html) |
+| S12 | Tuyển tập bất đẳng thức ôn thi lớp 10 (`tuyen-tap-cac-bat-dang-thuc-on-thi-tuyen-sinh-vao-lop-10-mon-toan.pdf`) | Phạm Tiến Đạt, Nguyễn Minh Hải, Hoàng Thái Hà; VMF | 59 | Bất đẳng thức chọn lọc cho Toán chuyên; NC, chỉ tài liệu mở rộng | [ToanMath, 20/10/2026](https://thcs.toanmath.com/2026/10/tuyen-tap-cac-bat-dang-thuc-on-thi-tuyen-sinh-vao-lop-10-mon-toan.html) |
+| S13 | Hình học phẳng trong Toán chuyên (`tuyen-tap-chuyen-de-hinh-hoc-phang-trong-de-thi-toan-chuyen-mai-thanh-luan.pdf`) | Mai Thành Luân | 172 | Tứ giác nội tiếp, góc, phương tích, thẳng hàng, cấu hình thi chuyên; NC, chỉ tài liệu mở rộng | [ToanMath, 14/08/2026](https://thcs.toanmath.com/2026/08/tuyen-tap-chuyen-de-hinh-hoc-phang-trong-de-thi-toan-chuyen-mai-thanh-luan.html) |
+
+## Quy tắc sử dụng và xác minh
+
+1. Ghi nguồn đến mức tài liệu và chủ đề cho **mỗi nội dung mới**; nếu bài phỏng theo một ý tưởng cụ thể, ghi thêm trang tham khảo trong bản nháp nội bộ. Không tải hoặc lưu PDF vào GitHub, Vercel, Supabase Storage hay nội dung website.
+2. Viết lại mục tiêu, lý thuyết, ví dụ, câu hỏi, đáp án, lời giải và hình vẽ bằng công việc độc lập. Không chép hàng loạt, không chuyển PDF thành ngân hàng câu hỏi tự động. Dẫn người học đến trang gốc khi cần đọc tài liệu gốc.
+3. Trước xuất bản, kiểm tra điều kiện xác định, trường hợp biên, phép biến đổi, đáp án duy nhất hoặc chính sách nhiều đáp án, đơn vị và làm tròn. Với trắc nghiệm, giải lại độc lập và kiểm tra từng phương án nhiễu; với hình học, dựng hình theo đúng giả thiết và kiểm tra mọi cấu hình hợp lệ.
+4. Nội dung nhận từ PDF có lỗi trích xuất rõ rệt, nhất là công thức hai cột và hình vẽ, phải đối chiếu trên **ảnh trang PDF**, không dùng chuỗi trích xuất làm đề hay đáp án. Chưa có câu nào đạt trạng thái “đã kiểm chứng” chỉ nhờ việc xem mẫu PDF.
+5. Chỉ chuyển nội dung sang trạng thái xuất bản sau khi người biên soạn và giáo viên K12 duyệt nội dung, bản quyền, mức độ và lời giải. Ghi phiên bản, nguồn tham khảo và biên bản kiểm tra trong CMS.
+
+## Khoảng trống nguồn hiện tại
+
+- Chưa có bộ đề tuyển sinh **chính thức theo địa phương và năm thi** được xác minh trong thư mục. Định dạng tuyển sinh lớp 10 không được suy ra từ tài liệu trắc nghiệm S01; phải đối chiếu thông báo và đề của Sở GDĐT nơi học sinh dự thi.
+- Chưa có bằng chứng cho phép tái phân phối nguyên PDF/hình vẽ/đề bài của bất kỳ tệp nào.
+- Chưa kiểm chứng toàn bộ công thức và lời giải; đặc biệt phần nâng cao từ S07, S11–S13 cần sàng lọc theo chuẩn Toán lớp 9 trước khi đưa vào lộ trình chung.

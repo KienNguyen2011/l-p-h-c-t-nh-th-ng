@@ -126,11 +126,16 @@ test('Admin duyệt khảo sát, mở hồ sơ và gửi lời mời có xác nh
   await page.getByRole('button', { name: 'Gửi lời mời' }).click()
   await expect(page.getByText('Đã gửi email mời hoặc email đặt lại mật khẩu.')).toBeVisible()
   expect(invited).toBe(true)
+  await expect(page.getByLabel('Email nhận lời mời')).toHaveAttribute('readonly', '')
   await page.getByRole('button', { name: 'Lộ trình', exact: true }).click()
   await page.getByLabel('Mục tiêu ngắn hạn').fill('Ôn phương trình trong tuần này')
   await page.getByRole('button', { name: 'Lưu mục tiêu' }).click()
   await expect(page.getByText('Đã lưu mục tiêu học tập.')).toBeVisible()
   expect(savedGoal.short_term_goal).toBe('Ôn phương trình trong tuần này')
+  await page.getByRole('button', { name: 'Nhận xét', exact: true }).click()
+  await page.getByLabel('Nội dung').fill('Nhận xét cần được giữ nếu mạng lỗi')
+  await page.getByRole('button', { name: 'Lưu nhận xét' }).click()
+  await expect(page.getByLabel('Nội dung')).toHaveValue('Nhận xét cần được giữ nếu mạng lỗi')
 })
 
 test('học sinh yêu cầu email khôi phục mật khẩu', async ({ page }) => {

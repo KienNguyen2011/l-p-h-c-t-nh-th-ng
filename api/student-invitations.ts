@@ -21,11 +21,12 @@ async function handle(request: Request) {
     || typeof input.consentConfirmed !== 'boolean') {
     throw new ApiError(400, 'invalid_request', 'Hồ sơ, email hoặc xác nhận đồng ý không hợp lệ.')
   }
+  const canonicalEmail = email.trim().toLowerCase()
 
   const scoped = userClient(config, token)
   const { error: prepareError } = await scoped.rpc('admin_prepare_student_invitation', {
     p_profile_id: profileId,
-    p_email: email,
+    p_email: canonicalEmail,
     p_consent_confirmed: input.consentConfirmed,
   })
   if (prepareError) throw new ApiError(409, 'invite_preparation_failed', prepareError.message)
@@ -33,6 +34,9 @@ async function handle(request: Request) {
     .select('id,invite_email,auth_user_id,status').eq('id', profileId).single()
   if (profileError || !profile || profile.status !== 'pending' || !profile.invite_email) {
     throw new ApiError(409, 'profile_not_ready', 'Hồ sơ chưa sẵn sàng để mời.')
+  }
+  if (profile.invite_email !== canonicalEmail) {
+    throw new ApiError(409, 'invite_email_changed', 'Email hồ sơ đã khác yêu cầu. Hãy tải lại hồ sơ trước khi mời.')
   }
 
   const redirectTo = `${config.siteOrigin}/student/set-password`

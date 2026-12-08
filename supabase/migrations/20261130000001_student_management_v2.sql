@@ -120,6 +120,20 @@ revoke all on function app_private.snapshot_session_goal() from public, anon, au
 create trigger learning_sessions_snapshot_goal before insert on public.learning_sessions
   for each row execute function app_private.snapshot_session_goal();
 
+create function app_private.validate_session_date()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.study_date > (now() at time zone 'Asia/Ho_Chi_Minh')::date then
+    raise exception 'Ngày học không được ở tương lai.';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function app_private.validate_session_date() from public, anon, authenticated;
+create trigger learning_sessions_validate_date
+  before insert or update of study_date on public.learning_sessions
+  for each row execute function app_private.validate_session_date();
+
 -- Auth tạo user trong một transaction. Trigger liên kết user với hồ sơ đã được
 -- Admin chuẩn bị theo email; lỗi liên kết khiến thao tác tạo Auth thất bại.
 create function app_private.link_invited_student()
@@ -295,6 +309,11 @@ begin
   select * into v_profile from public.student_profiles where id = p_profile_id for update;
   if not found then raise exception 'Không tìm thấy hồ sơ.'; end if;
   if v_profile.status <> 'pending' then raise exception 'Chỉ mời hồ sơ chờ kích hoạt.'; end if;
+  -- Cố định email ngay từ lần chuẩn bị đầu tiên. Một lời mời đang gửi qua
+  -- Auth không thể giữ khóa DB, nên đổi email ở đây sẽ gây gửi sai người.
+  if v_profile.invite_email is not null and v_profile.invite_email <> v_email then
+    raise exception 'Email đã được chuẩn bị cho hồ sơ. Cần kiểm tra thủ công trước khi đổi.';
+  end if;
   if v_profile.consent_confirmed_at is null and not p_consent_confirmed then
     raise exception 'Cần xác nhận đã thông báo và nhận đồng ý trước khi mời.';
   end if;

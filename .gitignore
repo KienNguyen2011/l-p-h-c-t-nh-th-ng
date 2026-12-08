@@ -3,6 +3,7 @@ dist/
 *.tsbuildinfo
 test-results/
 .local-k12/
+learning-resources/
 playwright-report/
 .env*
 !.env.example

@@ -6,6 +6,8 @@ Website khảo sát đầu vào môn Toán cho học sinh lớp 9. Giai đoạn 
 
 Nhánh `feature/student-management-v2` bổ sung hồ sơ học sinh, lời mời Auth, quản lý từng em, cổng học sinh và thống kê học tập thực tế. Migration V2 **chưa chạy trên Supabase production**; các route mới cần migration và biến môi trường server trước khi sử dụng thật. Không mở đăng ký công khai.
 
+Tài liệu PDF tham khảo đặt trong `learning-resources/` chỉ dùng nội bộ và đã được `.gitignore` loại khỏi Git. Danh mục và chương trình học nằm ở [docs/CONTENT_SOURCES.md](docs/CONTENT_SOURCES.md) và [docs/CURRICULUM.md](docs/CURRICULUM.md); nội dung Toán cần được tự biên soạn, kiểm chứng và giáo viên duyệt trước khi xuất bản.
+
 Xem [hướng dẫn kỹ thuật V2](docs/k12-v2.md) để biết kiến trúc, cấu hình Supabase/Vercel, quy trình mời học sinh, kiểm thử, sao lưu và triển khai an toàn. Bản phát triển này chưa được merge, push hoặc deploy.
 
 ## Thiết lập Supabase

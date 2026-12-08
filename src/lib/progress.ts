@@ -22,9 +22,12 @@ function vietnamDate(value: Date) {
 }
 
 export function getProgress(sessions: LearningSessionRow[], topics: TopicProgressRow[], joinedAt: string | null, now = new Date()) {
+  const today = vietnamDate(now)
+  const todayNumber = dateNumber(today)
   const byDate = new Map<string, LearningSessionRow[]>()
   for (const session of sessions) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(session.study_date)) continue
+    if (dateNumber(session.study_date) > todayNumber) continue
     byDate.set(session.study_date, [...(byDate.get(session.study_date) ?? []), session])
   }
   const days: DailyProgress[] = [...byDate].map(([date, entries]) => {
@@ -38,15 +41,13 @@ export function getProgress(sessions: LearningSessionRow[], topics: TopicProgres
       goalReached: minutes >= targetMinutes,
     }
   }).sort((a, b) => b.date.localeCompare(a.date))
-  const today = vietnamDate(now)
-  const todayNumber = dateNumber(today)
   const studied = new Set(days.map((day) => dateNumber(day.date)))
   let cursor = studied.has(todayNumber) ? todayNumber : todayNumber - 1
   let streak = 0
   while (studied.has(cursor)) { streak++; cursor-- }
-  const completedGoalDays = days.filter((day) => day.goalReached).length
   const firstDay = joinedAt ? dateNumber(vietnamDate(new Date(joinedAt))) : todayNumber
-  const eligibleDays = Math.max(1, todayNumber - firstDay + 1)
+  const eligibleDays = Math.max(0, todayNumber - firstDay + 1)
+  const completedGoalDays = days.filter((day) => day.goalReached && dateNumber(day.date) >= firstDay).length
   const quizScores = sessions.map((session) => session.quiz_score).filter((score): score is number => score !== null)
   const latestByTopic = new Map<string, TopicProgressRow>()
   for (const result of [...topics].sort((a, b) => b.assessed_at.localeCompare(a.assessed_at))) {
@@ -59,7 +60,7 @@ export function getProgress(sessions: LearningSessionRow[], topics: TopicProgres
     totalMinutes: days.reduce((sum, day) => sum + day.minutes, 0),
     completedExercises: days.reduce((sum, day) => sum + day.completedExercises, 0),
     completedGoalDays,
-    dailyGoalRate: days.length ? completedGoalDays / eligibleDays : null,
+    dailyGoalRate: days.length && eligibleDays ? completedGoalDays / eligibleDays : null,
     streak,
     averageQuizScore: quizScores.length ? quizScores.reduce((sum, score) => sum + score, 0) / quizScores.length : null,
     lastStudyDate: days[0]?.date ?? null,

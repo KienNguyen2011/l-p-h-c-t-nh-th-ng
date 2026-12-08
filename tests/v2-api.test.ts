@@ -37,7 +37,7 @@ function inviteRequest(body: unknown, bearer = true) {
   })
 }
 
-function fakeSupabase({ admin = true, inviteFails = false, linked = false, confirmed = false } = {}) {
+function fakeSupabase({ admin = true, inviteFails = false, linked = false, confirmed = false, profileEmail = 'student@k12.test' } = {}) {
   const calls: string[] = []
   let profileReads = 0
   globalThis.fetch = async (input, init) => {
@@ -54,7 +54,7 @@ function fakeSupabase({ admin = true, inviteFails = false, linked = false, confi
     if (key === 'POST /rest/v1/rpc/admin_prepare_student_invitation') return Response.json(null)
     if (key === 'GET /rest/v1/student_profiles') {
       profileReads++
-      return Response.json({ id: profileId, invite_email: 'student@k12.test',
+      return Response.json({ id: profileId, invite_email: profileEmail,
         auth_user_id: linked || profileReads > 1 ? studentId : null, status: 'pending' })
     }
     if (key === `GET /auth/v1/admin/users/${studentId}`) {
@@ -104,6 +104,15 @@ test('Admin chỉ gửi lời mời sau khi chuẩn bị hồ sơ; liên kết A
   assert.deepEqual(await result.json(), { status: 'sent', delivery: 'invitation' })
   assert.ok(calls.indexOf('POST /rest/v1/rpc/admin_prepare_student_invitation') < calls.indexOf('POST /auth/v1/invite'))
   assert.ok(calls.indexOf('POST /auth/v1/invite') < calls.indexOf('POST /rest/v1/rpc/admin_mark_student_invited'))
+})
+
+test('email hồ sơ khác email yêu cầu thì không gửi lời mời', async () => {
+  configure()
+  const calls = fakeSupabase({ profileEmail: 'other@k12.test' })
+  const result = await invitation.fetch(inviteRequest({ profileId, email: 'Student@K12.test', consentConfirmed: true }))
+  assert.equal(result.status, 409)
+  assert.equal((await result.json()).code, 'invite_email_changed')
+  assert.equal(calls.includes('POST /auth/v1/invite'), false)
 })
 
 test('lỗi gửi email không đánh dấu hồ sơ đã mời', async () => {

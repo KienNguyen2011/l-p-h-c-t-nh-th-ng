@@ -100,6 +100,8 @@ try {
       await db.query('select public.admin_prepare_student_invitation($1, $2, true)',
         [profiles[i], `student${i + 1}@k12.test`])
     }
+    await denied(() => db.query('select public.admin_prepare_student_invitation($1, $2, true)',
+      [profiles[0], 'changed@k12.test']), 'P0001')
   })
   for (let i = 0; i < 3; i++) {
     await db.query('insert into auth.users (id, email) values ($1, $2)',
@@ -129,6 +131,8 @@ try {
   await asRole('authenticated', admin, async () => {
     await db.query("update public.learning_goals set target_minutes = 20, short_term_goal = 'Ôn phương trình' where profile_id = $1", [profiles[0]])
     await db.query("insert into public.learning_sessions (profile_id, study_date, duration_minutes, completed_exercises, quiz_score, topic, source) values ($1, '2026-11-30', 20, 3, 8, 'Phương trình', 'teacher')", [profiles[0]])
+    await denied(() => db.query("insert into public.learning_sessions (profile_id, study_date, duration_minutes) values ($1, (now() at time zone 'Asia/Ho_Chi_Minh')::date + 1, 10)", [profiles[0]]), 'P0001')
+    await denied(() => db.query("update public.learning_sessions set study_date = (now() at time zone 'Asia/Ho_Chi_Minh')::date + 1 where profile_id = $1", [profiles[0]]), 'P0001')
     await db.query("insert into public.topic_progress (profile_id, topic, assessed_score) values ($1, 'Phương trình', 8)", [profiles[0]])
     await db.query("insert into public.teacher_notes (profile_id, content, visibility) values ($1, 'Ghi chú nội bộ', 'internal'), ($1, 'Em tiến bộ rồi!', 'student')", [profiles[0]])
   })
