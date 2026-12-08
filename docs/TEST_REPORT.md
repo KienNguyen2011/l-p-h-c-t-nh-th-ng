@@ -12,8 +12,10 @@
 | Local/PGlite | `npm run test:v2-db` | Đạt: migration V2, duyệt, liên kết, khóa/mở, cô lập dữ liệu, giữ khảo sát, email mời cố định, chặn ngày tương lai. |
 | Mock HTTP/local | `npm run test:v2-api` | **13/13 đạt**: quyền Admin, lời mời, email không khớp, lỗi gửi, gửi lại, đặt mật khẩu, tiến độ/múi giờ. |
 | Mock UI/local | Playwright Chromium/Chrome, Vite chạy riêng | **12/12 đạt**, tiến trình kết thúc mã 0. Gồm khảo sát/Admin cũ, V2, email giả, lỗi lưu nhận xét, 320px. |
-| Staging | Migration, Auth, SMTP, Vercel Function, RLS | Chưa kiểm thử. |
-| Production | Luồng tài khoản học sinh V2 | Chưa kiểm thử. |
+| Vercel Preview `645c9d0` | GET `/student/login`, `/api/student-invitations`, `/api/student-password` | Route học sinh trả HTML 200; **cả hai API cũng trả HTML 200**, không gọi Function. Dashboard Resources vẫn liệt kê đủ hai Function. Đã sửa rewrite local để loại `/api/*`; cần Preview mới để xác minh. |
+| Production chỉ đọc | Supabase Data API/Auth settings/Dashboard | Khảo sát đang mở; `student_profiles` trả 404 `PGRST205` (chưa có trong Data API); `anon` GET `student_surveys` và `admin_users` bị 401 `42501`; Auth signup tắt, email bật. Không đọc hàng dữ liệu cá nhân hoặc ghi dữ liệu. |
+| Staging | Migration, Auth, SMTP, Vercel Function, RLS | Chưa kiểm thử; project được cung cấp là production, chưa phải staging. |
+| Production | Luồng tài khoản học sinh V2 | Chưa kiểm thử hoặc triển khai. |
 
 ## Lưu ý môi trường kiểm thử
 
@@ -25,6 +27,7 @@ Sau khi thêm chức năng sửa hồ sơ Admin, đã chạy lại `test:v2-db`,
 
 - PGlite không tương đương Supabase Local/production về Auth, PostgREST, trigger tích hợp và gửi email.
 - API test mô phỏng HTTP, không xác minh Vercel runtime, secret, redirect allowlist hoặc SMTP thật.
+- Preview hiện thiếu biến môi trường cho Preview (project Vercel chỉ liệt kê hai biến `VITE_*` ở Production), nên trang học sinh báo chưa cấu hình. Cấu hình rewrite cũ khiến GET Function nhận HTML. Bản sửa local cần redeploy để xác minh.
 - Playwright dùng Supabase giả và Chrome local, không chứng minh RLS trên project thật hoặc quyền của học sinh ngoài test.
 - Chưa thử mất mạng giữa nộp bài vì V3 chưa có chức năng nộp/chấm. Chưa có ngân hàng câu hỏi để kiểm chứng toán học.
 
