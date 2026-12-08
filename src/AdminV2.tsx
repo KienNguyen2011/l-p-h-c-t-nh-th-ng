@@ -7,7 +7,7 @@ import { getProgress } from './lib/progress'
 import {
   addLearningSession, addTeacherNote, addTopicAssessment, createManualStudent,
   getStudentBundle, getStudentProfile, inviteStudent, listAllLearningSessions,
-  listStudentProfiles, setStudentStatus, updateLearningGoal, updateTeacherNote,
+  listStudentProfiles, setStudentStatus, updateLearningGoal, updateStudentProfile, updateTeacherNote,
   type LearningSessionRow, type StudentBundle, type StudentProfileRow, type StudentStatus,
   type TeacherNoteRow,
 } from './lib/student-api'
@@ -191,6 +191,8 @@ function StudentDetail({ profileId }: { profileId: string }) {
   const [busy, setBusy] = useState(false)
   const [email, setEmail] = useState('')
   const [consent, setConsent] = useState(false)
+  const [profileNickname, setProfileNickname] = useState('')
+  const [profileFullName, setProfileFullName] = useState('')
   const [goalMinutes, setGoalMinutes] = useState<10 | 15 | 20>(10)
   const [shortGoal, setShortGoal] = useState('')
   const [longGoal, setLongGoal] = useState('')
@@ -215,6 +217,8 @@ function StudentDetail({ profileId }: { profileId: string }) {
       setBundle(result)
       setEmail(profile.invite_email ?? '')
       setConsent(Boolean(profile.consent_confirmed_at))
+      setProfileNickname(profile.nickname)
+      setProfileFullName(profile.full_name ?? '')
       if (result.goal) {
         setGoalMinutes(result.goal.target_minutes)
         setShortGoal(result.goal.short_term_goal)
@@ -252,6 +256,8 @@ function StudentDetail({ profileId }: { profileId: string }) {
     {tab === 'overview' && <div className="v2-detail-grid"><section className="v2-panel"><h2>Thông tin học sinh</h2><dl className="v2-field-grid"><Field label="Mã học sinh" value={profile.student_code} /><Field label="Nickname" value={profile.nickname} /><Field label="Họ tên" value={profile.full_name} /><Field label="Email mời" value={profile.invite_email} /><Field label="Khảo sát liên kết" value={profile.survey_id ? 'Đã liên kết' : 'Thêm thủ công'} /><Field label="Tài khoản Auth" value={profile.auth_user_id ? 'Đã liên kết' : 'Chưa liên kết'} /><Field label="Ngày tham gia" value={formatDate(profile.joined_at)} /><Field label="Lời mời gần nhất" value={formatDate(profile.invite_sent_at, true)} /></dl><div className="v2-actions">{profile.status === 'active' && <button type="button" className="admin-secondary" disabled={busy} onClick={() => void action(() => setStudentStatus(profile.id, 'suspended'), 'Đã tạm khóa tài khoản. RLS sẽ chặn dữ liệu được bảo vệ.')}>Tạm khóa</button>}{(profile.status === 'suspended' || profile.status === 'withdrawn') && <button type="button" className="admin-primary" disabled={busy} onClick={() => void action(() => setStudentStatus(profile.id, 'active'), 'Đã kích hoạt lại tài khoản.')}>Kích hoạt lại</button>}{profile.status !== 'withdrawn' && <button type="button" className="admin-secondary" disabled={busy} onClick={() => void action(() => setStudentStatus(profile.id, 'withdrawn'), 'Đã chuyển sang ngừng học; dữ liệu vẫn được giữ.')}>Ngừng học</button>}</div></section>
       <section className="v2-panel"><h2>Mời tài khoản học sinh</h2>{profile.status !== 'pending' ? <p>Tài khoản đã kích hoạt hoặc đã đổi trạng thái. Học sinh có thể tự dùng chức năng đặt lại mật khẩu.</p> : <form className="v2-stack-form" onSubmit={(event) => { event.preventDefault(); void action(async () => { const result = await inviteStudent(profile.id, email, consent); setMessage(result.warning ?? '') }, 'Đã gửi email mời hoặc email đặt lại mật khẩu.') }}><p>Chỉ dùng email học sinh hoặc phụ huynh cung cấp cho mục đích học tập. Hệ thống không tạo mật khẩu mặc định.</p><label>Email nhận lời mời<input type="email" required readOnly={Boolean(profile.invite_email)} value={email} onChange={(event) => setEmail(event.target.value)} /></label><label className="v2-check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Anh xác nhận đã thông báo mục đích sử dụng dữ liệu và nhận sự đồng ý phù hợp.</label><button className="admin-primary" type="submit" disabled={busy || !consent}>{profile.invite_sent_at ? 'Gửi lại lời mời' : 'Gửi lời mời'}</button><small>Liên kết theo email được Admin nhập, không dựa trên nickname. Lời mời hết hạn có thể gửi lại. Email đã chuẩn bị được cố định để tránh gửi sai người.</small></form>}</section>
     </div>}
+
+    {tab === 'overview' && <section className="v2-panel"><h2>Chỉnh thông tin hồ sơ</h2><p>Điều chỉnh thông tin hiển thị; câu trả lời khảo sát gốc và liên kết tài khoản vẫn được giữ nguyên.</p><form className="v2-stack-form" onSubmit={(event) => { event.preventDefault(); void action(() => updateStudentProfile(profile.id, profileNickname, profileFullName), 'Đã cập nhật hồ sơ.') }}><label>Nickname<input required maxLength={60} value={profileNickname} onChange={(event) => setProfileNickname(event.target.value)} /></label><label>Họ tên (không bắt buộc)<input maxLength={120} value={profileFullName} onChange={(event) => setProfileFullName(event.target.value)} /></label><button className="admin-primary" type="submit" disabled={busy}>Lưu hồ sơ</button></form></section>}
 
     {tab === 'survey' && <section className="v2-panel"><h2>Khảo sát đầu vào gốc</h2>{!survey ? <p className="v2-empty">Hồ sơ này được thêm thủ công, chưa có khảo sát liên kết.</p> : <dl className="v2-field-grid"><Field label="Nickname" value={survey.nickname} /><Field label="Điểm Toán tự đánh giá" value={`${survey.math_score}/10`} /><Field label="Thời lượng đã chọn" value={`${survey.daily_study_minutes} phút/ngày`} /><Field label="Lịch học" value={survey.schedule_undecided ? survey.schedule_note || 'Chưa quyết định' : formatDays(survey.available_days)} /><Field label="Kiến thức tự nhận còn yếu" value={survey.weak_math_topics.join(', ')} /><Field label="Kiến thức khác" value={survey.other_math_topic} /><Field label="Khó khăn học tập" value={survey.learning_difficulties.join(', ')} /><Field label="Khó khăn khác" value={survey.other_difficulty} /><Field label="Chia sẻ thêm" value={survey.additional_note} /><Field label="Câu nói của em" value={survey.recruitment_statement} /><Field label="Thời gian gửi" value={formatDate(survey.created_at, true)} /></dl>}<p className="v2-hint">Khảo sát gốc được giữ nguyên để đối chiếu; thay đổi mục tiêu ở tab Lộ trình không sửa dữ liệu này.</p></section>}
 

@@ -170,6 +170,13 @@ export async function createManualStudent(nickname: string, minutes: 10 | 15 | 2
   return data as string
 }
 
+export async function updateStudentProfile(profileId: string, nickname: string, fullName: string) {
+  const { error } = await requireSupabase().rpc('admin_update_student_profile', {
+    p_profile_id: profileId, p_nickname: nickname.trim(), p_full_name: fullName.trim() || null,
+  })
+  if (error) throw error
+}
+
 export async function setStudentStatus(profileId: string, status: 'active' | 'suspended' | 'withdrawn') {
   const { error } = await requireSupabase().rpc('admin_set_student_status', {
     p_profile_id: profileId, p_status: status,

@@ -19,6 +19,8 @@
 
 `tsx` trên Node 26 của Windows sandbox gặp lỗi `uv_os_get_passwd ... ENOMEM` trước khi chạy test. Dùng shim **chỉ ở `.local-k12/node-userinfo-shim.cjs` (đã ignore)** để chạy test; không thay đổi code production. Lượt Playwright mặc định ghi đủ 12 ca đạt nhưng chờ dọn máy chủ Vite và phải dừng thủ công. Chạy lại với máy chủ Vite riêng và cấu hình tạm `.local-k12/playwright-manual.config.ts` cho kết quả 12/12, exit code 0. Hai vấn đề này thuộc runner trên máy, chưa phải bằng chứng về production.
 
+Sau khi thêm chức năng sửa hồ sơ Admin, đã chạy lại `test:v2-db`, build, lint và **4/4 ca Playwright V2** (exit code 0). Bộ 12 ca đầy đủ ở dòng trên là kết quả trước bổ sung hồ sơ; phần thay đổi mới đã được kiểm tra bằng các ca tập trung.
+
 ## Rủi ro chưa được kiểm chứng
 
 - PGlite không tương đương Supabase Local/production về Auth, PostgREST, trigger tích hợp và gửi email.

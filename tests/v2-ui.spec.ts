@@ -78,6 +78,7 @@ test('Admin duyệt khảo sát, mở hồ sơ và gửi lời mời có xác nh
   const { user, session } = authSession(adminId, 'admin@example.test')
   let approved = false
   let invited = false
+  let displayNickname = 'Hạt Dẻ'
   let savedGoal = { ...goal }
   await page.route('**/api/student-invitations', async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>
@@ -97,10 +98,14 @@ test('Admin duyệt khảo sát, mở hồ sơ và gửi lời mời có xác nh
     if (key === 'GET /mock-supabase/rest/v1/student_surveys') return data(single ? survey : [survey], single ? {} : { 'content-range': '0-0/1' })
     if (key === 'GET /mock-supabase/rest/v1/student_profiles') {
       const isDetail = new URL(request.url()).searchParams.has('id')
-      const profile = { ...baseProfile, status: 'pending', auth_user_id: null, invite_email: invited ? 'student@example.test' : null, consent_confirmed_at: invited ? now : null, invite_sent_at: invited ? now : null, activated_at: null, joined_at: null }
+      const profile = { ...baseProfile, nickname: displayNickname, status: 'pending', auth_user_id: null, invite_email: invited ? 'student@example.test' : null, consent_confirmed_at: invited ? now : null, invite_sent_at: invited ? now : null, activated_at: null, joined_at: null }
       return data(isDetail ? profile : approved ? [profile] : [], isDetail ? {} : { 'content-range': approved ? '0-0/1' : '*/0' })
     }
     if (key === 'POST /mock-supabase/rest/v1/rpc/admin_approve_survey') { approved = true; return data(profileId) }
+    if (key === 'POST /mock-supabase/rest/v1/rpc/admin_update_student_profile') {
+      displayNickname = (request.postDataJSON() as { p_nickname: string }).p_nickname
+      return data(null)
+    }
     if (key === 'GET /mock-supabase/rest/v1/learning_goals') return data(savedGoal)
     if (key === 'PATCH /mock-supabase/rest/v1/learning_goals') {
       savedGoal = { ...savedGoal, ...request.postDataJSON() as typeof goal }
@@ -127,6 +132,11 @@ test('Admin duyệt khảo sát, mở hồ sơ và gửi lời mời có xác nh
   await expect(page.getByText('Đã gửi email mời hoặc email đặt lại mật khẩu.')).toBeVisible()
   expect(invited).toBe(true)
   await expect(page.getByLabel('Email nhận lời mời')).toHaveAttribute('readonly', '')
+  await page.getByLabel('Nickname').fill('Hạt Dẻ Mới')
+  await page.getByRole('button', { name: 'Lưu hồ sơ' }).click()
+  await expect(page.getByText('Đã cập nhật hồ sơ.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Hạt Dẻ Mới' })).toBeVisible()
+  expect(survey.nickname).toBe('Hạt Dẻ')
   await page.getByRole('button', { name: 'Lộ trình', exact: true }).click()
   await page.getByLabel('Mục tiêu ngắn hạn').fill('Ôn phương trình trong tuần này')
   await page.getByRole('button', { name: 'Lưu mục tiêu' }).click()

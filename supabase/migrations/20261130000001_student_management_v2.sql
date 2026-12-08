@@ -294,6 +294,25 @@ begin
 end;
 $$;
 
+create function public.admin_update_student_profile(
+  p_profile_id uuid, p_nickname text, p_full_name text default null
+)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_nickname text := btrim(coalesce(p_nickname, ''));
+  v_full_name text := nullif(btrim(p_full_name), '');
+begin
+  if not app_private.is_admin() then raise exception 'Không có quyền Admin.' using errcode = '42501'; end if;
+  if char_length(v_nickname) not between 1 and 60
+     or (v_full_name is not null and char_length(v_full_name) > 120) then
+    raise exception 'Nickname hoặc họ tên không hợp lệ.';
+  end if;
+  update public.student_profiles
+     set nickname = v_nickname, full_name = v_full_name
+   where id = p_profile_id;
+  if not found then raise exception 'Không tìm thấy hồ sơ.'; end if;
+end;
+$$;
+
 create function public.admin_prepare_student_invitation(
   p_profile_id uuid, p_email text, p_consent_confirmed boolean default false
 )
@@ -388,12 +407,14 @@ $$;
 
 revoke all on function public.admin_approve_survey(uuid),
   public.admin_create_student_manual(text, smallint, text),
+  public.admin_update_student_profile(uuid, text, text),
   public.admin_prepare_student_invitation(uuid, text, boolean),
   public.admin_mark_student_invited(uuid),
   public.admin_set_student_status(uuid, text),
   public.server_activate_student(uuid) from public, anon, authenticated;
 grant execute on function public.admin_approve_survey(uuid),
   public.admin_create_student_manual(text, smallint, text),
+  public.admin_update_student_profile(uuid, text, text),
   public.admin_prepare_student_invitation(uuid, text, boolean),
   public.admin_mark_student_invited(uuid),
   public.admin_set_student_status(uuid, text) to authenticated;

@@ -17,6 +17,8 @@
 
 Migration V2: [20261130000001_student_management_v2.sql](../supabase/migrations/20261130000001_student_management_v2.sql). Migration thêm bảng, index, trigger, RLS, GRANT/REVOKE và RPC; không sửa hàng khảo sát V1 hoặc trạng thái nhận khảo sát. `app_private.link_invited_student` nối Auth UID theo email đã được Admin chuẩn bị và đồng ý. Email này được cố định sau lần chuẩn bị đầu để tránh gửi sai người khi hai yêu cầu mời đồng thời. Nếu nhập sai email hoặc Auth đã tạo nhưng liên kết hỏng, cần quy trình kiểm tra thủ công trước khi sửa; không tự ghép dựa trên nickname.
 
+`admin_update_student_profile` chỉ cho Admin sửa nickname và họ tên hiển thị. RPC không sửa khảo sát gốc, email mời, Auth UID, trạng thái hay điểm.
+
 ## Thiết kế V3 dự kiến, chưa có migration
 
 - `topics`, `subtopics`, `lessons`, `flashcards` và `content_sources`: cây kiến thức, bài học ngắn, nguồn và trạng thái nháp/duyệt/xuất bản.

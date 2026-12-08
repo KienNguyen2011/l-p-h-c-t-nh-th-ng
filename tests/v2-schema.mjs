@@ -87,6 +87,12 @@ try {
   assert.equal(profileRows[0].baseline_math_score, '3.5')
   assert.equal(profileRows[3].survey_id, null)
   assert.equal((await db.query('select count(*)::int as n from public.learning_goals')).rows[0].n, 4)
+  await asRole('authenticated', admin, async () => {
+    await db.query('select public.admin_update_student_profile($1, $2, $3)',
+      [profiles[0], 'Hạt Dẻ mới', 'Tên kiểm thử'])
+  })
+  assert.equal((await db.query('select nickname from public.student_profiles where id = $1', [profiles[0]])).rows[0].nickname, 'Hạt Dẻ mới')
+  assert.equal((await db.query('select nickname from public.student_surveys where id = $1', [surveys[0]])).rows[0].nickname, 'TEST_STUDENT_1')
   await asRole('anon', null, async () => {
     await denied(() => db.query('select * from public.student_profiles'))
     await denied(() => db.query('select * from public.teacher_notes'))
@@ -111,6 +117,8 @@ try {
   await asRole('authenticated', users[0], async () => {
     assert.equal((await db.query('select count(*)::int as n from public.student_profiles')).rows[0].n, 0)
     await denied(() => db.query('select public.admin_approve_survey($1)', [surveys[0]]))
+    await denied(() => db.query('select public.admin_update_student_profile($1, $2, $3)',
+      [profiles[0], 'Tự sửa', null]))
     await denied(() => db.query('select public.server_activate_student($1)', [users[0]]))
   })
   await asRole('authenticated', admin, async () => {
