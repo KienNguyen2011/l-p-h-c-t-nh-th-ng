@@ -14,7 +14,7 @@
 | V3 đáp án | Bảng `learning_question_keys` có RLS Admin; học sinh chỉ được RPC trả lời giải sau khi nộp bài của mình | PGlite và Supabase Local CI đạt |
 | V3 điểm và lỗi sai | RPC chấm trong transaction, nộp lặp trả kết quả cũ; học sinh không có quyền ghi trực tiếp bảng điểm/lỗi | PGlite và Supabase Local CI đạt |
 | V3 bản nháp | RLS chỉ cho học sinh thấy học liệu đã xuất bản khi tài khoản active; Admin duyệt thủ công trước khi phát hành | PGlite và Supabase Local CI đạt; cần kiểm thử CMS và xét duyệt toán học từng gói |
-| V3 bài tập tự luận | Đề/lời giải tách bảng; nộp bài qua RPC idempotent; giáo viên chấm tay; học sinh không tự sửa điểm | PGlite đạt; chờ Supabase Local CI bản bổ sung |
+| V3 bài tập tự luận | Đề/lời giải tách bảng; nộp bài qua RPC idempotent; giáo viên chấm tay; học sinh không tự sửa điểm | PGlite và Supabase Local CI đạt với hai học sinh giả, kể cả chặn xem chéo và tài khoản bị khóa |
 
 Rủi ro còn lại: tính hợp lệ email kỹ thuật trên GoTrue, chi tiết session trong auth.sessions, Function Vercel và rollback backup thực tế chưa được kiểm chứng tích hợp. Không đưa khóa Production vào Preview. Supabase Auth có giới hạn tần suất đăng nhập theo IP; cần đối chiếu cấu hình K12 trước mở tài khoản thật.
 

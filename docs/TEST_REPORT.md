@@ -16,7 +16,8 @@
 | Học liệu A1 draft | 8 câu trắc nghiệm và 3 bài tập/lời giải đạt script kiểm chứng độc lập; giữ local ngoài Git, chờ giáo viên duyệt |
 | V3 schema PGlite | Đạt: bản nháp bị ẩn, đáp án riêng, chấm điểm tại database, nộp lặp bất biến, RLS A/B, flashcard và lịch sử lỗi sai |
 | V3 giao diện học sinh | Playwright với Vite server tách riêng: 13/13 bài đạt, gồm màn 320px, bài giảng KaTeX, flashcard, bài tập và trắc nghiệm; lời giải chỉ xuất hiện sau khi nộp |
-| V3 Supabase Local thực | [Workflow đầu tiên](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48245951583) đạt: GoTrue/PostgREST, duyệt học liệu, đáp án riêng, bài giao, chấm điểm/RLS. Migration bài tập tự luận đang chờ workflow tiếp theo. |
+| V3 Supabase Local thực | [Workflow đầu tiên](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48245951583) và [workflow bài tập](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48289394238) đạt: GoTrue/PostgREST, duyệt học liệu, đáp án riêng, bài giao, chấm điểm, nộp/chấm tự luận và RLS A/B. |
 | V3 bài tập tự luận PGlite | Đạt: chỉ thấy đề đã duyệt, lời giải sau nộp, nộp lặp giữ bài cũ, cô lập A/B, Admin chấm tay, học sinh không tự sửa điểm |
+| Học liệu S1 draft | 10 đáp án trắc nghiệm và 3 bài tập/lời giải đạt script tính lại tần số, phần trăm, góc quạt, biên nhóm; giữ local ngoài Git, chờ giáo viên duyệt |
 
 Các phép thử tích hợp được triển khai trong tests/local-supabase.test.ts và workflow .github/workflows/k12-local-integration.yml với dữ liệu giả. Cổng Production gồm kết quả CI xanh, backup/restore, kiểm tra cấu hình, phê duyệt migration và deploy riêng. Xem [hướng dẫn](./USERNAME_AUTH_AND_DEPLOYMENT.md).

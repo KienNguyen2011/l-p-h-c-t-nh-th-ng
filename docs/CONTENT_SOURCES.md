@@ -1,12 +1,12 @@
 # Nguồn học liệu Toán 9 và ôn thi lớp 10
 
-**Cập nhật:** 08/12/2026 (Asia/Ho_Chi_Minh). **Phạm vi:** K12, môn Toán. Đây là danh mục tham khảo nội bộ, không phải giấy phép tái xuất bản.
+**Cập nhật:** 09/12/2026 (Asia/Ho_Chi_Minh). **Phạm vi:** K12, môn Toán. Đây là danh mục tham khảo nội bộ, không phải giấy phép tái xuất bản.
 
 ## Trạng thái kiểm kê
 
 - Đã tìm thấy **13 PDF, tổng 1.040 trang** theo metadata trong `learning-resources/` do chủ dự án cung cấp. Đã mở, trích văn bản trang đầu/mục lục và xem ảnh trang đầu của cả 13 tệp; với tài liệu Thầy Cường Pleiku đã rà thêm các tiêu đề xuyên suốt 143 trang. **Chưa đọc và kiểm chứng từng bài trong toàn bộ 1.040 trang.**
 - Đã truy cập trang [Tài liệu Toán ôn thi vào lớp 10 của ToanMath](https://thcs.toanmath.com/tai-lieu-toan-on-thi-vao-lop-10) và các bài giới thiệu tương ứng. Tên và số trang của 11 PDF tương ứng với danh mục web; chưa đối chiếu mã băm để khẳng định tệp local chính là bản tải từ các trang đó.
-- Chưa dùng bất kỳ câu hỏi, hình vẽ hoặc lời giải nào từ PDF để xuất bản trong K12. Chưa xác minh điều khoản cho phép tái sử dụng của các tài liệu. Đã soạn hai gói **nguyên bản, nháp**: A3 tham khảo phân dạng từ S01/S05; A1 tham khảo chủ đề từ S02. Chưa công bố cho học sinh. Bản có đáp án phải nằm ngoài Git.
+- Chưa dùng bất kỳ câu hỏi, hình vẽ hoặc lời giải nào từ PDF để xuất bản trong K12. Chưa xác minh điều khoản cho phép tái sử dụng của các tài liệu. Đã soạn ba gói **nguyên bản, nháp**: A3 tham khảo phân dạng từ S01/S05; A1 tham khảo chủ đề từ S02; S1 tham khảo cấu trúc tần số và biểu đồ ở trang 1–3 của S06. Chưa công bố cho học sinh. Bản có đáp án phải nằm ngoài Git.
 - Hai PDF của Nguyễn Đăng Khoa và Thầy Cường Pleiku có trong thư mục local; nguồn tải chính thức và quyền phân phối chưa xác minh. Trang [Mê Toán giới thiệu tài liệu Nguyễn Đăng Khoa](https://metoan.com/post/kien-thuc-kinh-nghiem-trai-nghiem-lam-bai-hinh-hoc-toan-chung-cho-hoc-sinh-lop-9) và [bản đăng lại tài liệu học kì II trên Scribd](https://www.scribd.com/document/1075070929/Tai-Lieu-Hoc-Them-Mon-Toan-9-Sach-Ket-Noi-Tri-Thuc-Voi-Cuoc-Song-Hoc-Ki-2) là liên kết tham khảo, chưa chứng minh nơi phát hành gốc.
 
 ## Danh mục từng tệp
@@ -42,6 +42,8 @@ Trong cột “dạng / mức độ”, mức độ là **phân loại dự ki�
 Gói đầu tiên ở local `content/drafts/a3-can-bac-hai-01.json`: một bài về căn bậc hai/điều kiện xác định, 6 flashcard, 10 câu trắc nghiệm, 4 bài tập có lời giải và lộ trình 10/15/20 phút. Script kiểm chứng local nằm cùng thư mục nháp và đã kiểm tra đáp án, biên, phép biến đổi số học độc lập. Vì commit `ddb6a90` từng chứa đáp án trong repository công khai, **10 câu q1–q10 của gói này đã nghỉ hưu, không được đưa vào bài kiểm tra/giao bài**. Bản nháp có đáp án hiện bị `.gitignore` loại trừ; cần viết câu mới và lưu đáp án riêng trước khi giáo viên duyệt.
 
 Gói A1 ở local `content/drafts/a1-lap-phuong-trinh-01.json`: một bài về giải toán bằng cách lập phương trình, 6 flashcard, 8 câu trắc nghiệm, 3 bài tập có lời giải và lộ trình 10/15/20 phút. Script kiểm chứng local đã kiểm tra đáp án, điều kiện, đơn vị và phương án nhiễu. Gói này chưa được giáo viên duyệt và không có đáp án trong Git.
+
+Gói S1 ở local `content/drafts/s1-tan-so-tuong-doi-01.json`: một bài về tần số, tần số tương đối và dữ liệu ghép nhóm, 6 flashcard, 10 câu trắc nghiệm, 3 bài tập có lời giải cùng lộ trình 10/15/20 phút. Đã xem trực tiếp trang 1–3 của S06; dữ liệu và câu hỏi trong gói là mới. Script `verify-s1.mjs` tính lại tổng tần số, phần trăm, góc quạt và biên nhóm. Gói chưa được giáo viên duyệt, không có đáp án trong Git.
 
 - Chưa có bộ đề tuyển sinh **chính thức theo địa phương và năm thi** được xác minh trong thư mục. Định dạng tuyển sinh lớp 10 không được suy ra từ tài liệu trắc nghiệm S01; phải đối chiếu thông báo và đề của Sở GDĐT nơi học sinh dự thi.
 - Chưa có bằng chứng cho phép tái phân phối nguyên PDF/hình vẽ/đề bài của bất kỳ tệp nào.

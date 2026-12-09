@@ -8,7 +8,7 @@ Trang `/admin/content` cho phép tạo chuyên đề, bài giảng ngắn, flash
 
 CMS cũng có tab **Bài tập** để soạn đề tự luận ngắn và lời giải tham khảo ở bảng riêng, tab **Chấm bài** để giáo viên chấm điểm và viết nhận xét cho từng bài nộp. Hệ thống không tự chấm lời giải tự luận.
 
-Các gói A1 và A3 trong `content/drafts/` vẫn local, bị `.gitignore` loại trừ và **không tự đưa vào database**. A3 q1–q10 đã lộ đáp án trong lịch sử Git công khai, không dùng cho bài giao hoặc kiểm tra. A1 chưa có phê duyệt của giáo viên. Không sao chép PDF gốc hay hàng loạt câu hỏi từ ToanMath.
+Các gói A1, A3 và S1 trong `content/drafts/` vẫn local, bị `.gitignore` loại trừ và **không tự đưa vào database**. A3 q1–q10 đã lộ đáp án trong lịch sử Git công khai, không dùng cho bài giao hoặc kiểm tra. A1 và S1 chưa có phê duyệt của giáo viên. Không sao chép PDF gốc hay hàng loạt câu hỏi từ ToanMath.
 
 ## Luồng dành cho học sinh
 
@@ -22,5 +22,5 @@ Bài tập tự luận cho học sinh viết bước giải, nộp qua `submit_l
 
 - Đã triển khai trắc nghiệm bốn đáp án và bài tập tự luận/chấm tay. Câu đúng/sai, trả lời ngắn, đánh giá đầu vào và giao bài tự động theo quy tắc vẫn chưa có.
 - Nội dung trong CMS phải được giáo viên K12 duyệt riêng; kiểm tra tự động không thay thế xác minh toán học và bản quyền.
-- CI Supabase Local đầu của V3 đã đạt cho trắc nghiệm/RLS. Migration bài tập tự luận cần lượt CI riêng; build, lint và PGlite không chứng minh triển khai cloud.
+- Hai lượt CI Supabase Local của V3 đã đạt cho trắc nghiệm, bài tập tự luận và RLS với dữ liệu giả; build, lint, PGlite và CI local chưa chứng minh triển khai cloud.
 - Migration V3 là bổ sung nhưng chỉ chạy trên Production sau sao lưu, xác nhận khôi phục và phê duyệt riêng. Không merge main hoặc deploy Production trong giai đoạn này.
