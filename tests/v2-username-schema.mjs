@@ -5,6 +5,7 @@ import { PGlite } from '@electric-sql/pglite'
 const baseSql = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8')
 const v2Sql = await readFile(new URL('../supabase/migrations/20261130000001_student_management_v2.sql', import.meta.url), 'utf8')
 const usernameSql = await readFile(new URL('../supabase/migrations/20261208000002_student_username_auth.sql', import.meta.url), 'utf8')
+const nonceSql = await readFile(new URL('../supabase/migrations/20261209000003_student_link_nonce.sql', import.meta.url), 'utf8')
 const setupAdminSql = await readFile(new URL('../supabase/setup-admin.sql', import.meta.url), 'utf8')
 const db = await PGlite.create()
 const admin = '11111111-1111-4111-8111-111111111111'
@@ -33,7 +34,8 @@ try {
     create schema auth;
     create table auth.users (
       id uuid primary key, email text unique, email_confirmed_at timestamptz,
-      raw_app_meta_data jsonb not null default '{}'::jsonb
+      raw_app_meta_data jsonb not null default '{}'::jsonb,
+      raw_user_meta_data jsonb not null default '{}'::jsonb
     );
     create table auth.sessions (
       id uuid primary key, user_id uuid not null references auth.users(id),
@@ -63,6 +65,7 @@ try {
   await db.exec(v2Sql)
   phase = 'username migration'
   await db.exec(usernameSql)
+  await db.exec(nonceSql)
   const profileId = await asRole('authenticated', admin, null, async () =>
     (await db.query('select public.admin_approve_survey($1) as id', [survey])).rows[0].id)
   const manualId = await asRole('authenticated', admin, null, async () =>
@@ -81,16 +84,21 @@ try {
       [manualId, 'hat_de', true]), '23505')
   })
   const internalEmail = 'hat_de@students.lophoctinhthuong.vercel.app'
+  const linkNonce = (await db.query('select account_link_nonce as nonce from public.student_profiles where id=$1', [profileId])).rows[0].nonce
+  assert.ok(linkNonce)
   await denied(() => db.query('insert into auth.users (id,email,email_confirmed_at) values ($1,$2,now())',
     [student, internalEmail]))
   assert.equal((await db.query('select count(*)::int as n from auth.users where id=$1', [student])).rows[0].n, 0)
-  await db.query('insert into auth.users (id,email,email_confirmed_at,raw_app_meta_data) values ($1,$2,now(),$3::jsonb)',
-    [student, internalEmail, JSON.stringify({ k12_profile_id: profileId })])
-  const linked = (await db.query('select auth_user_id,status,must_change_password,username from public.student_profiles where id=$1', [profileId])).rows[0]
+  await denied(() => db.query('insert into auth.users (id,email,email_confirmed_at,raw_user_meta_data) values ($1,$2,now(),$3::jsonb)',
+    [student, internalEmail, JSON.stringify({ k12_profile_id: profileId, k12_link_nonce: other })]))
+  await db.query('insert into auth.users (id,email,email_confirmed_at,raw_user_meta_data) values ($1,$2,now(),$3::jsonb)',
+    [student, internalEmail, JSON.stringify({ k12_profile_id: profileId, k12_link_nonce: linkNonce })])
+  const linked = (await db.query('select auth_user_id,status,must_change_password,username,account_link_nonce from public.student_profiles where id=$1', [profileId])).rows[0]
   assert.equal(linked.auth_user_id, student)
   assert.equal(linked.status, 'pending')
   assert.equal(linked.must_change_password, true)
   assert.equal(linked.username, 'hat_de')
+  assert.equal(linked.account_link_nonce, null)
   await denied(() => db.query('update auth.users set email=$1 where id=$2', ['other@example.org', student]))
   await db.query('insert into auth.sessions (id,user_id) values ($1,$2)', [session, student])
 

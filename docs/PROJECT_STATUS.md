@@ -1,6 +1,6 @@
 # Trạng thái dự án K12
 
-**09/12/2026.** Nhánh làm việc: feature/student-management-v2. Production vẫn ở V1 khảo sát; K11 không bị tác động. Commit 2604dcf (sửa route API) đã push trước đó. Các thay đổi username/CI/học liệu đang được hoàn thiện, chưa merge main hoặc deploy Production.
+**09/12/2026.** Nhánh làm việc: feature/student-management-v2. Production vẫn ở V1 khảo sát; K11 không bị tác động. Các thay đổi username/CI/học liệu đang được hoàn thiện, chưa merge main hoặc deploy Production.
 
 ## Đã làm
 
@@ -8,11 +8,12 @@
 - Thêm Function tạo/cấp lại tài khoản, đổi mật khẩu, migration Auth UUID/RLS và kiểm thử PGlite/API/UI.
 - Đã kiểm kê 13 PDF trong learning-resources và ToanMath; tệp gốc bị gitignore. Bản đồ chuyên đề ở [CURRICULUM.md](./CURRICULUM.md).
 - Đã soạn gói A3 nguyên bản gồm bài giảng, 6 flashcard, 10 câu hỏi, 4 bài tập/lời giải và lộ trình 10/15/20 phút; kiểm chứng độc lập bằng script. Vì đáp án của commit ddb6a90 đã hiện trong Git công khai, các câu q1–q10 chỉ còn là bản mẫu, không dùng làm bài giao thật. Bản nháp có đáp án được giữ local ngoài Git.
+- Đã soạn thêm gói A1 nguyên bản về lập phương trình: 1 bài giảng, 6 flashcard, 8 câu trắc nghiệm, 3 bài tập có lời giải và lộ trình 10/15/20 phút. Kiểm tra toán học độc lập đã đạt; nội dung vẫn là draft local, chờ giáo viên duyệt.
 - Thêm workflow Supabase Local trên GitHub Actions với dữ liệu giả để bù việc Docker daemon laptop chưa hoạt động.
 
 ## Còn cần xác nhận
 
-- Supabase Local CI đã chạy migration thật; bước Auth createUser trả 409 trong workflow #1, đang chẩn đoán trước khi xác nhận username và Auth sessions.
+- Supabase Local CI đã chạy migration thật; workflow #1 và #2 phát hiện GoTrue ghi app_metadata sau INSERT auth.users. Bản vá nonce trong user_metadata đang chờ CI xác nhận liên kết và Auth sessions.
 - Vercel Function runtime, cấu hình Preview an toàn, backup/restore và smoke Production sau phê duyệt.
 - Học liệu draft cần giáo viên kiểm duyệt trước khi xuất bản.
 

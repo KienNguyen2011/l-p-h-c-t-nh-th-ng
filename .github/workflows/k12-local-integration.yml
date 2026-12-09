@@ -43,6 +43,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/supabase/schema.sql" supabase/migrations/20261129000000_initial.sql
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261130000001_student_management_v2.sql" supabase/migrations/
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261208000002_student_username_auth.sql" supabase/migrations/
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000003_student_link_nonce.sql" supabase/migrations/
       - name: Start Auth and Data API on Docker with synthetic data
         working-directory: ${{ runner.temp }}/k12-local
         run: supabase start -x studio,imgproxy,storage-api,realtime,postgres-meta,edge-runtime,logflare,vector,supavisor

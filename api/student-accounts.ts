@@ -38,15 +38,16 @@ async function handle(request: Request) {
     })
     if (prepareError) throw new ApiError(409, 'account_preparation_failed', prepareError.message)
     const { data: profile, error: profileError } = await service.from('student_profiles')
-      .select('id,student_code,username,auth_user_id,status').eq('id', profileId).single()
+      .select('id,student_code,username,account_link_nonce,auth_user_id,status').eq('id', profileId).single()
     if (profileError || !profile || profile.username !== username
+      || !profile.account_link_nonce || !uuidPattern.test(profile.account_link_nonce)
       || profile.auth_user_id || profile.status !== 'pending') {
       throw new ApiError(409, 'profile_not_ready', 'Hồ sơ chưa sẵn sàng tạo tài khoản.')
     }
     const password = temporaryPassword()
     const { data, error } = await service.auth.admin.createUser({
       email: studentEmail(username), password, email_confirm: true,
-      app_metadata: { k12_profile_id: profileId },
+      user_metadata: { k12_profile_id: profileId, k12_link_nonce: profile.account_link_nonce },
     })
     if (error || !data.user) {
       const localDetail = config.supabaseUrl.startsWith('http://')

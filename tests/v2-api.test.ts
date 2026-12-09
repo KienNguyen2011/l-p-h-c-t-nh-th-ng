@@ -13,6 +13,7 @@ const originalEnv = {
 const adminId = '11111111-1111-4111-8111-111111111111'
 const studentId = '22222222-2222-4222-8222-222222222222'
 const profileId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const linkNonce = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const email = studentEmail('hat_de')
 
 function configure() {
@@ -39,7 +40,7 @@ function request(path: 'student-accounts' | 'student-password', body: unknown, b
 
 type Options = { who?: 'admin' | 'student'; admin?: boolean; linked?: boolean;
   suspended?: boolean; prepareFails?: boolean; createFails?: boolean;
-  updateFails?: boolean; signInFails?: boolean; logoutFails?: boolean; authEmail?: string }
+  updateFails?: boolean; signInFails?: boolean; logoutFails?: boolean; authEmail?: string; noNonce?: boolean }
 
 function fakeSupabase(options: Options = {}) {
   const calls: string[] = []
@@ -63,6 +64,7 @@ function fakeSupabase(options: Options = {}) {
     if (key === 'GET /rest/v1/student_profiles') {
       profileReads++
       return json({ id: profileId, student_code: 'K12-000001', username: 'hat_de',
+        account_link_nonce: options.noNonce ? null : linkNonce,
         auth_user_id: options.who === 'student' || options.linked || profileReads > 1 ? studentId : null,
         status: options.suspended ? 'suspended' : 'pending', must_change_password: true })
     }
@@ -131,20 +133,20 @@ test('tạo Auth user trực tiếp với email kỹ thuật, mật khẩu ngẫ
   assert.equal(result.headers.get('cache-control'), 'no-store')
   assert.equal(fake.bodies.create.email, email)
   assert.equal(fake.bodies.create.email_confirm, true)
-  assert.deepEqual(fake.bodies.create.app_metadata, { k12_profile_id: profileId })
+  assert.deepEqual(fake.bodies.create.user_metadata, { k12_profile_id: profileId, k12_link_nonce: linkNonce })
   assert.equal(fake.calls.some((call) => /invite|recover|magiclink/.test(call)), false)
   assert.ok(fake.calls.indexOf('POST /rest/v1/rpc/server_prepare_student_account') < fake.calls.indexOf('POST /auth/v1/admin/users'))
 })
 
 test('username trùng, hồ sơ đã liên kết hoặc createUser lỗi không phát mật khẩu', async () => {
   configure()
-  for (const options of [{ prepareFails: true }, { linked: true }, { createFails: true }]) {
+  for (const options of [{ prepareFails: true }, { linked: true }, { noNonce: true }, { createFails: true }]) {
     const fake = fakeSupabase(options)
     const result = await accounts.fetch(request('student-accounts',
       { action: 'create', profileId, username: 'hat_de', consentConfirmed: true }))
     assert.equal(result.status, 409)
     assert.equal((await result.json()).password, undefined)
-    if (options.prepareFails || options.linked) assert.equal(fake.calls.includes('POST /auth/v1/admin/users'), false)
+    if (options.prepareFails || options.linked || options.noNonce) assert.equal(fake.calls.includes('POST /auth/v1/admin/users'), false)
   }
 })
 
