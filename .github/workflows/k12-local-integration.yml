@@ -46,7 +46,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000003_student_link_nonce.sql" supabase/migrations/
       - name: Start Auth and Data API on Docker with synthetic data
         working-directory: ${{ runner.temp }}/k12-local
-        run: supabase start -x studio,imgproxy,storage-api,realtime,postgres-meta,edge-runtime,logflare,vector,supavisor
+        run: supabase start -x studio,imgproxy,storage-api,realtime,postgres-meta,edge-runtime,logflare,vector,supavisor,inbucket
       - name: Test real Auth, Functions and RLS
         working-directory: ${{ runner.temp }}/k12-local
         run: |
