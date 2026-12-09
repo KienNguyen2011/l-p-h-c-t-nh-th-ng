@@ -21,5 +21,6 @@
 | CMS duyệt nội dung | Playwright đạt: sửa đề/đáp án/lời giải khóa nút duyệt; phải lưu bản nháp mới và xác nhận kiểm chứng lại cho cả trắc nghiệm lẫn tự luận |
 | Tiến độ học sinh | Playwright đạt: kết quả bài em nộp hiện riêng với buổi học do giáo viên ghi; 3/4 câu đúng và điểm gần nhất hiển thị từ dữ liệu giả, không tự tính phút học |
 | Học liệu S1 draft | 10 đáp án trắc nghiệm và 3 bài tập/lời giải đạt script tính lại tần số, phần trăm, góc quạt, biên nhóm; giữ local ngoài Git, chờ giáo viên duyệt |
+| Học liệu S2 draft | 10 đáp án trắc nghiệm và 3 bài tập/lời giải đạt script liệt kê không gian mẫu, kiểm tra đồng khả năng, kết quả có thứ tự và biến cố hợp; giữ local ngoài Git, chờ giáo viên duyệt |
 
 Các phép thử tích hợp được triển khai trong tests/local-supabase.test.ts và workflow .github/workflows/k12-local-integration.yml với dữ liệu giả. Cổng Production gồm kết quả CI xanh, backup/restore, kiểm tra cấu hình, phê duyệt migration và deploy riêng. Xem [hướng dẫn](./USERNAME_AUTH_AND_DEPLOYMENT.md).

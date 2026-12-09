@@ -8,7 +8,7 @@ Trang `/admin/content` cho phép tạo chuyên đề, bài giảng ngắn, flash
 
 CMS cũng có tab **Bài tập** để soạn đề tự luận ngắn và lời giải tham khảo ở bảng riêng, tab **Chấm bài** để giáo viên chấm điểm và viết nhận xét cho từng bài nộp. Hệ thống không tự chấm lời giải tự luận.
 
-Các gói A1, A3 và S1 trong `content/drafts/` vẫn local, bị `.gitignore` loại trừ và **không tự đưa vào database**. A3 q1–q10 đã lộ đáp án trong lịch sử Git công khai, không dùng cho bài giao hoặc kiểm tra. A1 và S1 chưa có phê duyệt của giáo viên. Không sao chép PDF gốc hay hàng loạt câu hỏi từ ToanMath.
+Các gói A1, A3, S1 và S2 trong `content/drafts/` vẫn local, bị `.gitignore` loại trừ và **không tự đưa vào database**. A3 q1–q10 đã lộ đáp án trong lịch sử Git công khai, không dùng cho bài giao hoặc kiểm tra. A1, S1 và S2 chưa có phê duyệt của giáo viên. Không sao chép PDF gốc hay hàng loạt câu hỏi từ ToanMath.
 
 ## Luồng dành cho học sinh
 
