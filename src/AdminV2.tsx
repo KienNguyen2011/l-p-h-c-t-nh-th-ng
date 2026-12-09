@@ -6,11 +6,12 @@ import { scheduleOptions } from './config/schedule.config'
 import { getProgress } from './lib/progress'
 import {
   addLearningSession, addTeacherNote, addTopicAssessment, createManualStudent,
-  getStudentBundle, getStudentProfile, inviteStudent, listAllLearningSessions,
-  listStudentProfiles, setStudentStatus, updateLearningGoal, updateStudentProfile, updateTeacherNote,
+  createStudentAccount, getStudentBundle, getStudentProfile, listAllLearningSessions,
+  listStudentProfiles, resetStudentPassword, setStudentStatus, updateLearningGoal, updateStudentProfile, updateTeacherNote,
   type LearningSessionRow, type StudentBundle, type StudentProfileRow, type StudentStatus,
   type TeacherNoteRow,
 } from './lib/student-api'
+import { suggestUsername, usernamePattern } from './lib/student-identity'
 import './admin-v2.css'
 
 type AdminView = 'students' | 'progress' | 'notes'
@@ -51,6 +52,21 @@ function Stat({ label, value, hint }: { label: string; value: string | number; h
 
 function Message({ text, error = false }: { text: string; error?: boolean }) {
   return <div className={error ? 'v2-message v2-message-error' : 'v2-message'} role={error ? 'alert' : 'status'}>{text}</div>
+}
+
+type AccountCredentials = { username: string; password: string; studentCode: string }
+
+function CredentialsCard({ credentials, onDismiss }: {
+  credentials: AccountCredentials; onDismiss: () => void
+}) {
+  const [copyMessage, setCopyMessage] = useState('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(`Mã học sinh: ${credentials.studentCode}\nTên đăng nhập: ${credentials.username}\nMật khẩu tạm: ${credentials.password}`)
+      setCopyMessage('Đã sao chép. Hãy gửi riêng cho đúng học sinh.')
+    } catch { setCopyMessage('Không sao chép được; anh có thể chọn và sao chép thủ công.') }
+  }
+  return <section className="v2-panel v2-credentials" aria-label="Thông tin tài khoản vừa cấp"><h2>Thông tin chỉ hiện lần này</h2><p>Mã học sinh: <strong>{credentials.studentCode}</strong></p><p>Tên đăng nhập: <strong>{credentials.username}</strong></p><p>Mật khẩu tạm: <code>{credentials.password}</code></p><p>Học sinh sẽ đổi mật khẩu ở lần đăng nhập tiếp theo. Không ghi mật khẩu vào Excel hoặc báo cáo.</p><div className="v2-actions"><button type="button" className="admin-primary" onClick={() => void copy()}>Sao chép để gửi riêng</button><button type="button" className="admin-secondary" onClick={onDismiss}>Đã lưu an toàn</button></div>{copyMessage && <Message text={copyMessage} />}</section>
 }
 
 export function AdminNavigation() {
@@ -102,6 +118,11 @@ function StudentList({ view }: { view: AdminView }) {
   const [sort, setSort] = useState('recent')
   const [nickname, setNickname] = useState('')
   const [fullName, setFullName] = useState('')
+  const [manualUsername, setManualUsername] = useState('')
+  const [manualUsernameEdited, setManualUsernameEdited] = useState(false)
+  const [manualConsent, setManualConsent] = useState(false)
+  const [createdProfileId, setCreatedProfileId] = useState<string | null>(null)
+  const [credentials, setCredentials] = useState<AccountCredentials | null>(null)
   const [minutes, setMinutes] = useState<10 | 15 | 20>(10)
   const [creating, setCreating] = useState(false)
 
@@ -136,13 +157,19 @@ function StudentList({ view }: { view: AdminView }) {
 
   async function createStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (creating || !nickname.trim()) return
+    if (creating || !nickname.trim() || !usernamePattern.test(manualUsername.trim().toLowerCase()) || !manualConsent) return
     setCreating(true)
     setError('')
     try {
-      const id = await createManualStudent(nickname, minutes, fullName)
-      window.location.assign(`/admin/students/${id}`)
-    } catch { setError('Chưa tạo được hồ sơ. Kiểm tra nickname, thời lượng và migration V2.') }
+      const id = createdProfileId ?? await createManualStudent(nickname, minutes, fullName)
+      setCreatedProfileId(id)
+      const result = await createStudentAccount(id, manualUsername, manualConsent)
+      setCredentials(result)
+      setCreatedProfileId(null)
+      setNickname(''); setFullName(''); setManualUsername(''); setManualConsent(false)
+      setManualUsernameEdited(false)
+      await load()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa tạo được tài khoản.') }
     finally { setCreating(false) }
   }
 
@@ -150,7 +177,7 @@ function StudentList({ view }: { view: AdminView }) {
   const description = view === 'progress'
     ? 'Chỉ tính các buổi học thực tế đã được ghi nhận, không tính thời gian mở website.'
     : view === 'notes' ? 'Mở hồ sơ từng em để viết nhận xét nội bộ hoặc chia sẻ với học sinh.'
-      : 'Duyệt kết quả khảo sát, mời tạo tài khoản và theo dõi từng em.'
+      : 'Duyệt kết quả khảo sát, tạo tài khoản bằng username và theo dõi từng em.'
   return <>
     <div className="v2-page-heading"><div><span className="admin-eyebrow">K12 · HỒ SƠ HỌC TẬP</span><h1>{title}</h1><p>{description}</p></div><button type="button" className="admin-secondary" onClick={() => void load()} disabled={loading}><RefreshCcw size={17} /> Làm mới</button></div>
     {error && <Message text={error} error />}
@@ -160,11 +187,15 @@ function StudentList({ view }: { view: AdminView }) {
       <Stat label="Chờ kích hoạt" value={profiles.filter((row) => row.status === 'pending').length} />
       <Stat label="Tạm khóa" value={profiles.filter((row) => row.status === 'suspended').length} />
     </div>
-    {view === 'students' && <section className="v2-panel" aria-labelledby="manual-heading"><h2 id="manual-heading">Thêm học sinh chưa khảo sát</h2><p>Hồ sơ bắt đầu ở trạng thái chờ. Anh có thể mời tài khoản sau khi xác nhận email và sự đồng ý.</p><form className="v2-manual-form" onSubmit={createStudent}>
-      <label>Nickname<input value={nickname} maxLength={60} required onChange={(event) => setNickname(event.target.value)} /></label>
+    {credentials && <CredentialsCard credentials={credentials} onDismiss={() => setCredentials(null)} />}
+    {createdProfileId && <p className="v2-hint">Hồ sơ đã tạo nhưng tài khoản chưa hoàn tất. <a href={`/admin/students/${createdProfileId}`}>Mở hồ sơ để kiểm tra</a>.</p>}
+    {view === 'students' && <section className="v2-panel" aria-labelledby="manual-heading"><h2 id="manual-heading">Thêm học sinh chưa khảo sát</h2><p>Hệ thống tự cấp mã học sinh, tạo mật khẩu riêng và để tài khoản ở trạng thái chờ đổi mật khẩu.</p><form className="v2-manual-form" onSubmit={createStudent}>
+      <label>Nickname<input value={nickname} maxLength={60} required onChange={(event) => { const value = event.target.value; setNickname(value); if (!manualUsernameEdited) setManualUsername(suggestUsername(value)) }} /></label>
       <label>Họ tên (không bắt buộc)<input value={fullName} maxLength={120} onChange={(event) => setFullName(event.target.value)} /></label>
+      <label>Username<input value={manualUsername} minLength={3} maxLength={24} pattern="[a-z][a-z0-9_]{2,23}" required autoCapitalize="none" onChange={(event) => { setManualUsernameEdited(true); setManualUsername(event.target.value.toLowerCase()) }} /></label>
       <label>Mục tiêu ban đầu<select value={minutes} onChange={(event) => setMinutes(Number(event.target.value) as 10 | 15 | 20)}><option value={10}>10 phút/ngày</option><option value={15}>15 phút/ngày</option><option value={20}>20 phút/ngày</option></select></label>
-      <button type="submit" className="admin-primary" disabled={creating}>{creating ? 'Đang tạo...' : 'Tạo hồ sơ'}</button>
+      <label className="v2-check"><input type="checkbox" checked={manualConsent} onChange={(event) => setManualConsent(event.target.checked)} /> Anh xác nhận đã thông báo mục đích sử dụng dữ liệu và nhận sự đồng ý phù hợp.</label>
+      <button type="submit" className="admin-primary" disabled={creating || !manualConsent}>{creating ? 'Đang tạo...' : 'Tạo hồ sơ và tài khoản'}</button>
     </form></section>}
     <section className="v2-panel" aria-labelledby="student-list-heading"><div className="v2-section-head"><div><h2 id="student-list-heading">Danh sách học sinh</h2><p>{visible.length} / {profiles.length} hồ sơ</p></div><button type="button" className="admin-secondary" onClick={() => exportStudentCsv(visible, sessions)} disabled={!visible.length}><Download size={16} /> Xuất báo cáo CSV</button></div>
       <div className="v2-filters"><label>Tìm nickname hoặc mã<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm học sinh..." /></label><label>Trạng thái<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Tất cả</option>{Object.entries(studentStatusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label><label>Sắp xếp<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recent">Mới nhất</option><option value="code">Mã học sinh</option><option value="activity">Hoạt động gần nhất</option></select></label></div>
@@ -189,8 +220,9 @@ function StudentDetail({ profileId }: { profileId: string }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [consent, setConsent] = useState(false)
+  const [credentials, setCredentials] = useState<AccountCredentials | null>(null)
   const [profileNickname, setProfileNickname] = useState('')
   const [profileFullName, setProfileFullName] = useState('')
   const [goalMinutes, setGoalMinutes] = useState<10 | 15 | 20>(10)
@@ -215,7 +247,7 @@ function StudentDetail({ profileId }: { profileId: string }) {
       const profile = await getStudentProfile(profileId)
       const result = await getStudentBundle(profile)
       setBundle(result)
-      setEmail(profile.invite_email ?? '')
+      setUsername(profile.username ?? suggestUsername(profile.nickname, profile.student_code))
       setConsent(Boolean(profile.consent_confirmed_at))
       setProfileNickname(profile.nickname)
       setProfileFullName(profile.full_name ?? '')
@@ -251,10 +283,11 @@ function StudentDetail({ profileId }: { profileId: string }) {
   return <>
     <div className="v2-page-heading"><div><a className="v2-back-link" href="/admin/students">← Danh sách học sinh</a><span className="admin-eyebrow">{profile.student_code}</span><h1>{profile.nickname}</h1><p>Hồ sơ học tập cá nhân · {profile.full_name || 'Chưa thêm họ tên'}</p></div><StatusBadge status={profile.status} /></div>
     {error && <Message text={error} error />}{message && <Message text={message} />}
+    {tab === 'overview' && credentials && <CredentialsCard credentials={credentials} onDismiss={() => setCredentials(null)} />}
     <nav className="v2-detail-tabs" aria-label="Hồ sơ học sinh">{detailTabs.map((item) => <button key={item.id} type="button" aria-current={tab === item.id ? 'page' : undefined} onClick={() => selectTab(item.id)}>{item.label}</button>)}</nav>
 
-    {tab === 'overview' && <div className="v2-detail-grid"><section className="v2-panel"><h2>Thông tin học sinh</h2><dl className="v2-field-grid"><Field label="Mã học sinh" value={profile.student_code} /><Field label="Nickname" value={profile.nickname} /><Field label="Họ tên" value={profile.full_name} /><Field label="Email mời" value={profile.invite_email} /><Field label="Khảo sát liên kết" value={profile.survey_id ? 'Đã liên kết' : 'Thêm thủ công'} /><Field label="Tài khoản Auth" value={profile.auth_user_id ? 'Đã liên kết' : 'Chưa liên kết'} /><Field label="Ngày tham gia" value={formatDate(profile.joined_at)} /><Field label="Lời mời gần nhất" value={formatDate(profile.invite_sent_at, true)} /></dl><div className="v2-actions">{profile.status === 'active' && <button type="button" className="admin-secondary" disabled={busy} onClick={() => void action(() => setStudentStatus(profile.id, 'suspended'), 'Đã tạm khóa tài khoản. RLS sẽ chặn dữ liệu được bảo vệ.')}>Tạm khóa</button>}{(profile.status === 'suspended' || profile.status === 'withdrawn') && <button type="button" className="admin-primary" disabled={busy} onClick={() => void action(() => setStudentStatus(profile.id, 'active'), 'Đã kích hoạt lại tài khoản.')}>Kích hoạt lại</button>}{profile.status !== 'withdrawn' && <button type="button" className="admin-secondary" disabled={busy} onClick={() => void action(() => setStudentStatus(profile.id, 'withdrawn'), 'Đã chuyển sang ngừng học; dữ liệu vẫn được giữ.')}>Ngừng học</button>}</div></section>
-      <section className="v2-panel"><h2>Mời tài khoản học sinh</h2>{profile.status !== 'pending' ? <p>Tài khoản đã kích hoạt hoặc đã đổi trạng thái. Học sinh có thể tự dùng chức năng đặt lại mật khẩu.</p> : <form className="v2-stack-form" onSubmit={(event) => { event.preventDefault(); void action(async () => { const result = await inviteStudent(profile.id, email, consent); setMessage(result.warning ?? '') }, 'Đã gửi email mời hoặc email đặt lại mật khẩu.') }}><p>Chỉ dùng email học sinh hoặc phụ huynh cung cấp cho mục đích học tập. Hệ thống không tạo mật khẩu mặc định.</p><label>Email nhận lời mời<input type="email" required readOnly={Boolean(profile.invite_email)} value={email} onChange={(event) => setEmail(event.target.value)} /></label><label className="v2-check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Anh xác nhận đã thông báo mục đích sử dụng dữ liệu và nhận sự đồng ý phù hợp.</label><button className="admin-primary" type="submit" disabled={busy || !consent}>{profile.invite_sent_at ? 'Gửi lại lời mời' : 'Gửi lời mời'}</button><small>Liên kết theo email được Admin nhập, không dựa trên nickname. Lời mời hết hạn có thể gửi lại. Email đã chuẩn bị được cố định để tránh gửi sai người.</small></form>}</section>
+    {tab === 'overview' && <div className="v2-detail-grid"><section className="v2-panel"><h2>Thông tin học sinh</h2><dl className="v2-field-grid"><Field label="Mã học sinh" value={profile.student_code} /><Field label="Nickname" value={profile.nickname} /><Field label="Họ tên" value={profile.full_name} /><Field label="Username" value={profile.username} /><Field label="Khảo sát liên kết" value={profile.survey_id ? 'Đã liên kết' : 'Thêm thủ công'} /><Field label="Tài khoản Auth" value={profile.auth_user_id ? 'Đã liên kết' : 'Chưa liên kết'} /><Field label="Cần đổi mật khẩu" value={profile.must_change_password ? 'Có' : 'Không'} /><Field label="Ngày tham gia" value={formatDate(profile.joined_at)} /></dl><div className="v2-actions">{profile.status === 'active' && <button type="button" className="admin-secondary" disabled={busy} onClick={() => void action(() => setStudentStatus(profile.id, 'suspended'), 'Đã tạm khóa tài khoản. RLS sẽ chặn dữ liệu được bảo vệ.')}>Tạm khóa</button>}{(profile.status === 'suspended' || profile.status === 'withdrawn') && <button type="button" className="admin-primary" disabled={busy} onClick={() => void action(() => setStudentStatus(profile.id, 'active'), 'Đã kích hoạt lại tài khoản.')}>Kích hoạt lại</button>}{profile.status !== 'withdrawn' && <button type="button" className="admin-secondary" disabled={busy} onClick={() => void action(() => setStudentStatus(profile.id, 'withdrawn'), 'Đã chuyển sang ngừng học; dữ liệu vẫn được giữ.')}>Ngừng học</button>}</div></section>
+      <section className="v2-panel"><h2>Tài khoản học sinh</h2>{!profile.auth_user_id ? <form className="v2-stack-form" onSubmit={(event) => { event.preventDefault(); void action(async () => { const result = await createStudentAccount(profile.id, username, consent); setCredentials(result) }, 'Đã tạo tài khoản. Mật khẩu chỉ hiện trong thẻ phía trên.') }}><p>Hệ thống tạo mật khẩu ngẫu nhiên riêng. Tài khoản chỉ xem được dữ liệu học tập sau khi em đổi mật khẩu.</p><label>Username<input required minLength={3} maxLength={24} pattern="[a-z][a-z0-9_]{2,23}" autoCapitalize="none" readOnly={Boolean(profile.username)} value={username} onChange={(event) => setUsername(event.target.value.toLowerCase())} /></label><label className="v2-check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Anh xác nhận đã thông báo mục đích sử dụng dữ liệu và nhận sự đồng ý phù hợp.</label><button className="admin-primary" type="submit" disabled={busy || !consent}>Tạo tài khoản</button></form> : <><p>Username: <strong>{profile.username ?? 'Tài khoản email cũ cần chuyển đổi có kiểm soát'}</strong>. Anh không thể xem mật khẩu hiện tại.</p>{profile.status !== 'withdrawn' && profile.username && <button type="button" className="admin-secondary" disabled={busy} onClick={() => void action(async () => { const result = await resetStudentPassword(profile.id); setCredentials(result) }, 'Đã cấp lại mật khẩu. Mật khẩu chỉ hiện trong thẻ phía trên.')}>Cấp lại mật khẩu</button>}</>}</section>
     </div>}
 
     {tab === 'overview' && <section className="v2-panel"><h2>Chỉnh thông tin hồ sơ</h2><p>Điều chỉnh thông tin hiển thị; câu trả lời khảo sát gốc và liên kết tài khoản vẫn được giữ nguyên.</p><form className="v2-stack-form" onSubmit={(event) => { event.preventDefault(); void action(() => updateStudentProfile(profile.id, profileNickname, profileFullName), 'Đã cập nhật hồ sơ.') }}><label>Nickname<input required maxLength={60} value={profileNickname} onChange={(event) => setProfileNickname(event.target.value)} /></label><label>Họ tên (không bắt buộc)<input maxLength={120} value={profileFullName} onChange={(event) => setProfileFullName(event.target.value)} /></label><button className="admin-primary" type="submit" disabled={busy}>Lưu hồ sơ</button></form></section>}

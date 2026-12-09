@@ -1,4 +1,5 @@
 import { requireSupabase } from './supabase'
+import { normalizeUsername, usernamePattern } from './student-identity'
 import type { StudentSurveyRow } from './survey-api'
 
 export type StudentStatus = 'pending' | 'active' | 'suspended' | 'withdrawn'
@@ -14,6 +15,9 @@ export interface StudentProfileRow {
   baseline_math_score: number | null
   baseline_daily_minutes: 10 | 15 | 20
   available_days: string[]
+  username: string | null
+  must_change_password: boolean
+  session_valid_after: string | null
   invite_email: string | null
   consent_confirmed_at: string | null
   invite_sent_at: string | null
@@ -126,6 +130,12 @@ export async function getMyProfile(userId: string): Promise<StudentProfileRow | 
   return data as StudentProfileRow | null
 }
 
+export async function getStudentAccessState(): Promise<'active' | 'change_password' | 'blocked'> {
+  const { data, error } = await requireSupabase().rpc('student_access_state')
+  if (error) throw error
+  return data === 'active' || data === 'change_password' ? data : 'blocked'
+}
+
 export async function getStudentProfile(profileId: string): Promise<StudentProfileRow> {
   const { data, error } = await requireSupabase().from('student_profiles').select('*')
     .eq('id', profileId).abortSignal(AbortSignal.timeout(15_000)).single()
@@ -233,26 +243,36 @@ export async function updateTeacherNote(noteId: string, content: string, visibil
   if (error) throw error
 }
 
-export async function inviteStudent(profileId: string, email: string, consentConfirmed: boolean) {
+async function postStudentAccount(body: Record<string, unknown>) {
   const { data: { session }, error: sessionError } = await requireSupabase().auth.getSession()
   if (sessionError || !session) throw new Error('Phiên Admin đã hết hạn. Hãy đăng nhập lại.')
-  const response = await fetch('/api/student-invitations', {
+  const response = await fetch('/api/student-accounts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-    body: JSON.stringify({ profileId, email: email.trim(), consentConfirmed }),
+    body: JSON.stringify(body),
   })
   const result = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(result?.message || 'Chưa gửi được lời mời tài khoản.')
-  return result as { status: string; delivery: 'invitation' | 'recovery'; warning?: string }
+  if (!response.ok) throw new Error(result?.message || 'Chưa xử lý được tài khoản học sinh.')
+  return result as { status: 'created' | 'reset'; username: string; password: string; studentCode: string }
 }
 
-export async function setStudentPassword(password: string) {
+export function createStudentAccount(profileId: string, username: string, consentConfirmed: boolean) {
+  const canonical = normalizeUsername(username)
+  if (!usernamePattern.test(canonical)) throw new Error('Username cần 3–24 ký tự không dấu, bắt đầu bằng chữ; chỉ dùng chữ thường, số và _.')
+  return postStudentAccount({ action: 'create', profileId, username: canonical, consentConfirmed })
+}
+
+export function resetStudentPassword(profileId: string) {
+  return postStudentAccount({ action: 'reset', profileId })
+}
+
+export async function setStudentPassword(currentPassword: string, password: string) {
   const { data: { session }, error: sessionError } = await requireSupabase().auth.getSession()
-  if (sessionError || !session) throw new Error('Đường dẫn đã hết hạn. Hãy xin gửi lại lời mời hoặc đặt lại mật khẩu.')
+  if (sessionError || !session) throw new Error('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.')
   const response = await fetch('/api/student-password', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ currentPassword, password }),
   })
   const result = await response.json().catch(() => null)
   if (!response.ok) throw new Error(result?.message || 'Chưa đặt được mật khẩu.')

@@ -1,24 +1,24 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
-import invitation from '../api/student-invitations'
+import accounts from '../api/student-accounts'
 import password from '../api/student-password'
+import { studentEmail } from '../src/lib/student-identity'
 
 const originalFetch = globalThis.fetch
 const originalEnv = {
   SUPABASE_URL: process.env.SUPABASE_URL,
   SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
   VITE_SUPABASE_PUBLISHABLE_KEY: process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-  STUDENT_SITE_URL: process.env.STUDENT_SITE_URL,
 }
 const adminId = '11111111-1111-4111-8111-111111111111'
-const profileId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const studentId = '22222222-2222-4222-8222-222222222222'
+const profileId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const email = studentEmail('hat_de')
 
 function configure() {
   process.env.SUPABASE_URL = 'https://aefwauddlaywblmnthhg.supabase.co'
   process.env.SUPABASE_SECRET_KEY = 'test-only-secret-placeholder'
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'test-only-publishable-placeholder'
-  process.env.STUDENT_SITE_URL = 'https://k12.example.test'
 }
 
 afterEach(() => {
@@ -29,162 +29,174 @@ afterEach(() => {
   }
 })
 
-function inviteRequest(body: unknown, bearer = true) {
-  return new Request('https://k12.example.test/api/student-invitations', {
+function request(path: 'student-accounts' | 'student-password', body: unknown, bearer = true) {
+  return new Request(`https://k12.test/api/${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer mock-admin-token' } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer mock-token' } : {}) },
     body: JSON.stringify(body),
   })
 }
 
-function fakeSupabase({ admin = true, inviteFails = false, linked = false, confirmed = false, profileEmail = 'student@k12.test' } = {}) {
+type Options = { who?: 'admin' | 'student'; admin?: boolean; linked?: boolean;
+  suspended?: boolean; prepareFails?: boolean; createFails?: boolean;
+  updateFails?: boolean; signInFails?: boolean; logoutFails?: boolean; authEmail?: string }
+
+function fakeSupabase(options: Options = {}) {
   const calls: string[] = []
+  const bodies: Record<string, Record<string, unknown>> = {}
   let profileReads = 0
   globalThis.fetch = async (input, init) => {
-    const request = input instanceof Request ? input : new Request(input, init)
-    const url = new URL(request.url)
-    const key = `${request.method} ${url.pathname}`
+    const req = input instanceof Request ? input : new Request(input, init)
+    const path = new URL(req.url).pathname
+    const key = `${req.method} ${path}`
     calls.push(key)
-    if (key === 'GET /auth/v1/user') {
-      return Response.json({ user: { id: adminId, email: 'admin@k12.test', email_confirmed_at: '2026-11-30T00:00:00Z' } })
+    const json = (data: unknown, status = 200) => Response.json(data, { status })
+    if (key === 'GET /auth/v1/user') return json({ user: {
+      id: options.who === 'student' ? studentId : adminId,
+      email: options.who === 'student' ? email : 'admin@k12.test',
+      email_confirmed_at: '2026-12-08T00:00:00Z',
+    } })
+    if (key === 'GET /rest/v1/admin_users') return json(options.admin === false ? null : { user_id: adminId })
+    if (key === 'POST /rest/v1/rpc/server_prepare_student_account') {
+      return options.prepareFails ? json({ code: '23505', message: 'username đã tồn tại' }, 409) : json('hat_de')
     }
-    if (key === 'GET /rest/v1/admin_users') {
-      return Response.json(admin ? { user_id: adminId } : null)
-    }
-    if (key === 'POST /rest/v1/rpc/admin_prepare_student_invitation') return Response.json(null)
     if (key === 'GET /rest/v1/student_profiles') {
       profileReads++
-      return Response.json({ id: profileId, invite_email: profileEmail,
-        auth_user_id: linked || profileReads > 1 ? studentId : null, status: 'pending' })
+      return json({ id: profileId, student_code: 'K12-000001', username: 'hat_de',
+        auth_user_id: options.who === 'student' || options.linked || profileReads > 1 ? studentId : null,
+        status: options.suspended ? 'suspended' : 'pending', must_change_password: true })
+    }
+    if (key === 'POST /auth/v1/admin/users') {
+      bodies.create = await req.json() as Record<string, unknown>
+      return options.createFails ? json({ code: 'unexpected_failure' }, 400)
+        : json({ id: studentId, email, email_confirmed_at: '2026-12-08T00:00:00Z' })
     }
     if (key === `GET /auth/v1/admin/users/${studentId}`) {
-      return Response.json({ user: { id: studentId, email: 'student@k12.test', email_confirmed_at: confirmed ? '2026-11-30T00:00:00Z' : null } })
+      return json({ user: { id: studentId, email: options.authEmail ?? email } })
     }
-    if (key === 'POST /auth/v1/invite') {
-      if (inviteFails) return Response.json({ code: 'email_rate_limit_exceeded', message: 'rate limit' }, { status: 429 })
-      const body = await request.json() as Record<string, unknown>
-      calls.push(`invite-body ${JSON.stringify(body)}`)
-      calls.push(`invite-query ${url.search}`)
-      return Response.json({ id: studentId, email: 'student@k12.test' })
+    if (key === 'POST /rest/v1/rpc/server_begin_student_password_reset') return json(studentId)
+    if (key === 'POST /rest/v1/rpc/server_begin_student_password_change') return json(profileId)
+    if (key === 'POST /rest/v1/rpc/server_abort_student_password_change') return json(null)
+    if (key === `PUT /auth/v1/admin/users/${studentId}`) {
+      bodies.update = await req.json() as Record<string, unknown>
+      return options.updateFails ? json({ code: 'update_failed' }, 500) : json({ id: studentId })
     }
-    if (key === 'POST /rest/v1/rpc/admin_mark_student_invited') return Response.json(null)
-    if (key === 'POST /auth/v1/recover') return Response.json({})
+    if (key === 'POST /auth/v1/token') {
+      bodies.token = await req.json() as Record<string, unknown>
+      return options.signInFails ? json({ code: 'invalid_credentials' }, 400)
+        : json({ access_token: 'mock-access', refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600,
+          user: { id: studentId, email, app_metadata: {}, user_metadata: {} } })
+    }
+    if (key === 'POST /auth/v1/logout') {
+      return options.logoutFails ? json({ code: 'logout_failed' }, 500) : new Response(null, { status: 204 })
+    }
+    if (key === 'POST /rest/v1/rpc/server_finish_student_password_reset') return json(null)
+    if (key === 'POST /rest/v1/rpc/server_complete_student_password_change') return json(profileId)
     throw new Error(`Unexpected Supabase request: ${key}`)
   }
-  return calls
+  return { calls, bodies }
 }
 
-test('Vercel Function dừng nếu URL không phải Supabase K12', async () => {
-  configure()
-  process.env.SUPABASE_URL = 'https://other-project.supabase.co'
-  const result = await invitation.fetch(inviteRequest({ profileId, email: 'student@k12.test', consentConfirmed: true }))
+test('Function từ chối Supabase không phải K12', async () => {
+  configure(); process.env.SUPABASE_URL = 'https://other-project.supabase.co'
+  const result = await accounts.fetch(request('student-accounts',
+    { action: 'create', profileId, username: 'hat_de', consentConfirmed: true }))
   assert.equal(result.status, 503)
   assert.equal((await result.json()).code, 'wrong_project')
 })
 
-test('lời mời yêu cầu phiên Admin, tài khoản thường không gọi Auth admin API', async () => {
+test('Auth Admin API không được gọi khi thiếu JWT, sai quyền hoặc đầu vào', async () => {
   configure()
-  const calls = fakeSupabase({ admin: false })
-  const anonymous = await invitation.fetch(inviteRequest({ profileId, email: 'student@k12.test', consentConfirmed: true }, false))
-  assert.equal(anonymous.status, 401)
-  assert.equal(calls.length, 0)
-  const denied = await invitation.fetch(inviteRequest({ profileId, email: 'student@k12.test', consentConfirmed: true }))
-  assert.equal(denied.status, 403)
-  assert.equal((await denied.json()).code, 'admin_required')
-  assert.equal(calls.includes('POST /auth/v1/invite'), false)
+  const fake = fakeSupabase({ admin: false })
+  const body = { action: 'create', profileId, username: 'hat_de', consentConfirmed: true }
+  assert.equal((await accounts.fetch(request('student-accounts', body, false))).status, 401)
+  assert.equal((await accounts.fetch(request('student-accounts', body))).status, 403)
+  assert.equal(fake.calls.includes('POST /auth/v1/admin/users'), false)
+  const bad = fakeSupabase()
+  assert.equal((await accounts.fetch(request('student-accounts',
+    { ...body, username: 'hạt dẻ', consentConfirmed: false }))).status, 400)
+  assert.equal(bad.calls.includes('POST /rest/v1/rpc/server_prepare_student_account'), false)
 })
 
-test('Admin chỉ gửi lời mời sau khi chuẩn bị hồ sơ; liên kết Auth được kiểm tra', async () => {
+test('tạo Auth user trực tiếp với email kỹ thuật, mật khẩu ngẫu nhiên, không gửi thư', async () => {
   configure()
-  const calls = fakeSupabase()
-  const result = await invitation.fetch(inviteRequest({ profileId, email: 'student@k12.test', consentConfirmed: true }))
-  assert.equal(result.status, 200, calls.join(' | '))
-  assert.ok(calls.includes('invite-body {"email":"student@k12.test"}'))
-  assert.ok(calls.includes('invite-query ?redirect_to=https%3A%2F%2Fk12.example.test%2Fstudent%2Fset-password'))
-  assert.deepEqual(await result.json(), { status: 'sent', delivery: 'invitation' })
-  assert.ok(calls.indexOf('POST /rest/v1/rpc/admin_prepare_student_invitation') < calls.indexOf('POST /auth/v1/invite'))
-  assert.ok(calls.indexOf('POST /auth/v1/invite') < calls.indexOf('POST /rest/v1/rpc/admin_mark_student_invited'))
+  const fake = fakeSupabase()
+  const result = await accounts.fetch(request('student-accounts',
+    { action: 'create', profileId, username: 'HAT_DE', consentConfirmed: true }))
+  assert.equal(result.status, 200, fake.calls.join(' | '))
+  const data = await result.json()
+  assert.equal(data.status, 'created')
+  assert.equal(data.username, 'hat_de')
+  assert.ok(data.password.length >= 24)
+  assert.equal(result.headers.get('cache-control'), 'no-store')
+  assert.equal(fake.bodies.create.email, email)
+  assert.equal(fake.bodies.create.email_confirm, true)
+  assert.deepEqual(fake.bodies.create.app_metadata, { k12_profile_id: profileId })
+  assert.equal(fake.calls.some((call) => /invite|recover|magiclink/.test(call)), false)
+  assert.ok(fake.calls.indexOf('POST /rest/v1/rpc/server_prepare_student_account') < fake.calls.indexOf('POST /auth/v1/admin/users'))
 })
 
-test('email hồ sơ khác email yêu cầu thì không gửi lời mời', async () => {
+test('username trùng, hồ sơ đã liên kết hoặc createUser lỗi không phát mật khẩu', async () => {
   configure()
-  const calls = fakeSupabase({ profileEmail: 'other@k12.test' })
-  const result = await invitation.fetch(inviteRequest({ profileId, email: 'Student@K12.test', consentConfirmed: true }))
-  assert.equal(result.status, 409)
-  assert.equal((await result.json()).code, 'invite_email_changed')
-  assert.equal(calls.includes('POST /auth/v1/invite'), false)
-})
-
-test('lỗi gửi email không đánh dấu hồ sơ đã mời', async () => {
-  configure()
-  const calls = fakeSupabase({ inviteFails: true })
-  const result = await invitation.fetch(inviteRequest({ profileId, email: 'student@k12.test', consentConfirmed: true }))
-  assert.equal(result.status, 502)
-  assert.equal((await result.json()).code, 'invite_email_failed')
-  assert.equal(calls.includes('POST /rest/v1/rpc/admin_mark_student_invited'), false)
-})
-
-test('lời mời chưa xác nhận có thể gửi lại mà không tạo Auth user mới', async () => {
-  configure()
-  const calls = fakeSupabase({ linked: true })
-  const response = await invitation.fetch(inviteRequest({ profileId, email: 'student@k12.test', consentConfirmed: true }))
-  assert.equal(response.status, 200, calls.join(' | '))
-  assert.deepEqual(await response.json(), { status: 'sent', delivery: 'invitation' })
-  assert.ok(calls.includes(`GET /auth/v1/admin/users/${studentId}`))
-  assert.ok(calls.includes('POST /auth/v1/invite'))
-})
-
-test('tài khoản đã xác nhận nhận email khôi phục thay vì tạo lời mời mới', async () => {
-  configure()
-  const calls = fakeSupabase({ linked: true, confirmed: true })
-  const response = await invitation.fetch(inviteRequest({ profileId, email: 'student@k12.test', consentConfirmed: true }))
-  assert.equal(response.status, 200, calls.join(' | '))
-  assert.deepEqual(await response.json(), { status: 'sent', delivery: 'recovery' })
-  assert.ok(calls.includes('POST /auth/v1/recover'))
-  assert.equal(calls.includes('POST /auth/v1/invite'), false)
-})
-
-test('đặt mật khẩu từ chối tài khoản bị khóa trước khi đổi Auth', async () => {
-  configure()
-  const calls: string[] = []
-  globalThis.fetch = async (input, init) => {
-    const request = input instanceof Request ? input : new Request(input, init)
-    const key = `${request.method} ${new URL(request.url).pathname}`
-    calls.push(key)
-    if (key === 'GET /auth/v1/user') {
-      return Response.json({ user: { id: studentId, email: 'student@k12.test', email_confirmed_at: '2026-11-30T00:00:00Z' } })
-    }
-    if (key === 'GET /rest/v1/student_profiles') {
-      return Response.json({ id: profileId, status: 'suspended', invite_email: 'student@k12.test' })
-    }
-    throw new Error(`Unexpected Supabase request: ${key}`)
+  for (const options of [{ prepareFails: true }, { linked: true }, { createFails: true }]) {
+    const fake = fakeSupabase(options)
+    const result = await accounts.fetch(request('student-accounts',
+      { action: 'create', profileId, username: 'hat_de', consentConfirmed: true }))
+    assert.equal(result.status, 409)
+    assert.equal((await result.json()).password, undefined)
+    if (options.prepareFails || options.linked) assert.equal(fake.calls.includes('POST /auth/v1/admin/users'), false)
   }
-  const result = await password.fetch(new Request('https://k12.example.test/api/student-password', {
-    method: 'POST', headers: { Authorization: 'Bearer mock-student-token', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: 'safe-test-password' }),
-  }))
-  assert.equal(result.status, 403)
-  assert.equal(calls.some((call) => call.startsWith('PUT /auth/v1/admin/users')), false)
 })
 
-test('học sinh đã xác nhận email được đặt mật khẩu rồi kích hoạt đúng thứ tự', async () => {
+test('cấp lại khóa RLS trước Auth, thu hồi phiên rồi mới phát mật khẩu', async () => {
   configure()
-  const calls: string[] = []
-  globalThis.fetch = async (input, init) => {
-    const request = input instanceof Request ? input : new Request(input, init)
-    const key = `${request.method} ${new URL(request.url).pathname}`
-    calls.push(key)
-    if (key === 'GET /auth/v1/user') return Response.json({ user: { id: studentId, email: 'student@k12.test', email_confirmed_at: '2026-11-30T00:00:00Z' } })
-    if (key === 'GET /rest/v1/student_profiles') return Response.json({ id: profileId, status: 'pending', invite_email: 'student@k12.test' })
-    if (key === `PUT /auth/v1/admin/users/${studentId}`) return Response.json({ id: studentId })
-    if (key === 'POST /rest/v1/rpc/server_activate_student') return Response.json(profileId)
-    throw new Error(`Unexpected Supabase request: ${key}`)
-  }
-  const response = await password.fetch(new Request('https://k12.example.test/api/student-password', {
-    method: 'POST', headers: { Authorization: 'Bearer mock-student-token', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: 'safe-test-password' }),
-  }))
-  assert.equal(response.status, 200, calls.join(' | '))
-  assert.deepEqual(await response.json(), { status: 'active' })
-  assert.ok(calls.indexOf(`PUT /auth/v1/admin/users/${studentId}`) < calls.indexOf('POST /rest/v1/rpc/server_activate_student'))
+  const fake = fakeSupabase({ linked: true })
+  const result = await accounts.fetch(request('student-accounts', { action: 'reset', profileId }))
+  assert.equal(result.status, 200, fake.calls.join(' | '))
+  const data = await result.json()
+  assert.equal(data.status, 'reset')
+  assert.ok(data.password.length >= 24)
+  assert.equal(fake.bodies.token.email, email)
+  assert.equal(fake.bodies.token.password, fake.bodies.update.password)
+  assert.ok(fake.calls.indexOf('POST /rest/v1/rpc/server_begin_student_password_reset') < fake.calls.indexOf(`PUT /auth/v1/admin/users/${studentId}`))
+  assert.ok(fake.calls.indexOf('POST /auth/v1/logout') < fake.calls.indexOf('POST /rest/v1/rpc/server_finish_student_password_reset'))
+})
+
+test('liên kết Auth sai hoặc lỗi cập nhật không phát mật khẩu', async () => {
+  configure()
+  const mismatch = fakeSupabase({ linked: true, authEmail: 'other@k12.test' })
+  assert.equal((await accounts.fetch(request('student-accounts', { action: 'reset', profileId }))).status, 409)
+  assert.equal(mismatch.calls.includes('POST /rest/v1/rpc/server_begin_student_password_reset'), false)
+  const failed = fakeSupabase({ linked: true, updateFails: true })
+  const response = await accounts.fetch(request('student-accounts', { action: 'reset', profileId }))
+  assert.equal(response.status, 502)
+  assert.equal((await response.json()).password, undefined)
+  assert.ok(failed.calls.includes('POST /rest/v1/rpc/server_finish_student_password_reset'))
+})
+
+test('học sinh bị khóa hoặc sai mật khẩu cũ không đổi được Auth', async () => {
+  configure()
+  const blocked = fakeSupabase({ who: 'student', suspended: true })
+  assert.equal((await password.fetch(request('student-password',
+    { currentPassword: 'old-private-password', password: 'new-private-password' }))).status, 403)
+  assert.equal(blocked.calls.includes('POST /auth/v1/token'), false)
+  const wrong = fakeSupabase({ who: 'student', signInFails: true })
+  assert.equal((await password.fetch(request('student-password',
+    { currentPassword: 'wrong-password', password: 'new-private-password' }))).status, 403)
+  assert.equal(wrong.calls.some((call) => call.startsWith('PUT /auth/v1/admin/users')), false)
+})
+
+test('đổi mật khẩu xác minh mật khẩu cũ, thu hồi mọi phiên rồi mở hồ sơ', async () => {
+  configure()
+  const fake = fakeSupabase({ who: 'student' })
+  const result = await password.fetch(request('student-password',
+    { currentPassword: 'old-private-password', password: 'new-private-password' }))
+  assert.equal(result.status, 200, fake.calls.join(' | '))
+  assert.deepEqual(await result.json(), { status: 'password_changed' })
+  assert.equal(fake.bodies.token.email, email)
+  assert.equal(fake.bodies.token.password, 'old-private-password')
+  assert.equal(fake.bodies.update.password, 'new-private-password')
+  assert.ok(fake.calls.indexOf('POST /rest/v1/rpc/server_begin_student_password_change') < fake.calls.indexOf(`PUT /auth/v1/admin/users/${studentId}`))
+  assert.ok(fake.calls.indexOf('POST /auth/v1/logout') < fake.calls.indexOf(`PUT /auth/v1/admin/users/${studentId}`))
+  assert.ok(fake.calls.indexOf(`PUT /auth/v1/admin/users/${studentId}`) < fake.calls.indexOf('POST /rest/v1/rpc/server_complete_student_password_change'))
 })

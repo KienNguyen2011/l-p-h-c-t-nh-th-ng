@@ -59,3 +59,17 @@
 .v2-hint { font-size: 13px; }
 @media (max-width: 900px) { .v2-manual-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }.v2-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.v2-student-row { grid-template-columns: 1fr; }.v2-detail-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .v2-admin-nav > div { width: calc(100% - 28px); }.v2-page-heading { align-items: start; }.v2-page-heading .admin-secondary { flex: 0 0 auto; }.v2-panel { padding: 18px; }.v2-manual-form, .v2-filters, .v2-session-form, .v2-field-grid, .v2-student-metrics { grid-template-columns: 1fr; }.v2-section-head { align-items: start; } }
+.v2-credentials {
+  border: 2px solid #8b5cf6;
+  background: #f7f3ff;
+}
+
+.v2-credentials code {
+  display: inline-block;
+  padding: .4rem .6rem;
+  border-radius: .5rem;
+  background: #fff;
+  font-size: 1rem;
+  word-break: break-all;
+  user-select: all;
+}

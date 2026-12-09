@@ -6,7 +6,7 @@
 
 - Nền tảng là [Chương trình giáo dục phổ thông môn Toán ban hành kèm Thông tư 32/2018/TT-BGDĐT, phần lớp 9 trang 71–78](https://storage-vnportal.vnpt.vn/edu-vtu/4803/2023/Thongtu32/3.-chuong-trinh-mon-toan.pdf). [Văn bản hợp nhất trên cổng Bộ GDĐT](https://moet.gov.vn/content/vanban/Lists/VBPQ/Attachments/1483/vbhn-ttu-322018-202021-132022-ttbgddt.pdf) là điểm kiểm tra hiệu lực quy định. Trước mỗi năm học, giáo viên đối chiếu thông báo hiện hành của Bộ và địa phương.
 - [Danh mục ToanMath ôn thi lớp 10](https://thcs.toanmath.com/tai-lieu-toan-on-thi-vao-lop-10) cùng 13 PDF local chỉ dùng để nhận diện cách phân dạng, lỗi thường gặp và mức độ. Mã `S01`–`S13` tra ở [CONTENT_SOURCES.md](./CONTENT_SOURCES.md). Tài liệu Toán chuyên là **mở rộng tùy chọn**.
-- Chương trình chính thức nêu thêm **căn bậc ba, đa giác đều và phép quay, tần số tương đối/ghép nhóm, xác suất qua không gian mẫu, hình trụ–nón–cầu**. Các mục này cần có bài riêng dù danh sách 14 chuyên đề ban đầu của Master Prompt chưa nêu hết.
+- Chương trình chính thức nêu thêm **căn bậc ba, đa giác đều và phép quay, tần số tương đối/ghép nhóm, xác suất qua không gian mẫu, hình trụ–nón–cầu**. Các mục này cần có bài riêng dù danh sách 14 chuyên đề ban đầu của Master Prompt chưa nêu hết. Gói A3 đầu tiên đã có ở `content/drafts/`, chưa duyệt để xuất bản.
 - Không mặc định mọi địa phương thi cùng một định dạng. Luyện đề chỉ chốt cấu trúc, thời lượng và tiêu chí chấm sau khi có thông báo/đề chính thức của Sở GDĐT liên quan.
 
 ## Bốn mức độ và cấu trúc một chuyên đề

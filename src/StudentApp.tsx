@@ -4,12 +4,13 @@ import { siteConfig } from './config/site.config'
 import { learningPlanByMinutes } from './config/learning-plan.config'
 import { scheduleOptions } from './config/schedule.config'
 import { getProgress } from './lib/progress'
-import { getMyProfile, getStudentBundle, setStudentPassword, type StudentBundle } from './lib/student-api'
+import { getMyProfile, getStudentAccessState, getStudentBundle, setStudentPassword, type StudentBundle } from './lib/student-api'
+import { studentEmail } from './lib/student-identity'
 import { requireSupabase, supabase } from './lib/supabase'
 import './student.css'
 
 type StudentRoute = 'home' | 'learning' | 'progress' | 'profile' | 'login' | 'reset' | 'set-password'
-type AccessState = 'loading' | 'guest' | 'active' | 'restricted' | 'error'
+type AccessState = 'loading' | 'guest' | 'active' | 'change_password' | 'restricted' | 'error'
 const routeByPath: Record<string, StudentRoute> = {
   '/student': 'home', '/student/learning': 'learning', '/student/progress': 'progress',
   '/student/profile': 'profile', '/student/login': 'login',
@@ -32,8 +33,9 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
 }
 
 function StudentLogin() {
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function signIn(event: FormEvent<HTMLFormElement>) {
@@ -42,36 +44,33 @@ function StudentLogin() {
     setBusy(true); setError('')
     try {
       const client = requireSupabase()
-      const { data, error: authError } = await client.auth.signInWithPassword({ email: email.trim(), password })
-      if (authError || !data.user) throw new Error('Email hoặc mật khẩu chưa đúng. Em thử lại nhé.')
-      const profile = await getMyProfile(data.user.id)
-      if (!profile || profile.status !== 'active') throw new Error('Tài khoản chưa kích hoạt, đã tạm khóa hoặc không có quyền học sinh. Em liên hệ anh nhé.')
+      const { data, error: authError } = await client.auth.signInWithPassword({
+        email: studentEmail(username), password,
+      })
+      if (authError || !data.user) throw new Error('Tên đăng nhập hoặc mật khẩu chưa đúng.')
+      const access = await getStudentAccessState()
+      if (access === 'change_password') { window.location.assign('/student/set-password'); return }
+      if (access !== 'active') {
+        await client.auth.signOut({ scope: 'local' })
+        throw new Error('Tài khoản chưa sẵn sàng hoặc đã tạm khóa. Em liên hệ anh nhé.')
+      }
       window.location.assign('/student')
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa đăng nhập được. Em thử lại nhé.') }
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message.startsWith('Tài khoản')
+        ? cause.message : 'Tên đăng nhập hoặc mật khẩu chưa đúng. Em thử lại nhé.')
+    }
     finally { setBusy(false); setPassword('') }
   }
-  return <AuthLayout><span className="student-kicker">GÓC HỌC TẬP K12</span><h1>Chào em, vào lớp nào!</h1><p>Đăng nhập bằng email em đã nhận lời mời. Tài khoản chỉ được tạo sau khi anh duyệt hồ sơ.</p><form className="student-auth-form" onSubmit={signIn}><label>Email<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label><label>Mật khẩu<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>{error && <Notice error>{error}</Notice>}<button type="submit" disabled={busy}>{busy ? 'Đang đăng nhập...' : 'Đăng nhập'}</button></form><a className="student-small-link" href="/student/reset-password">Quên mật khẩu?</a><p className="student-privacy-short">Thông tin học tập chỉ dành cho em và người quản lý lớp. Nếu cần chỉnh sửa hoặc yêu cầu xóa, hãy liên hệ anh qua kênh liên lạc của lớp.</p></AuthLayout>
+  return <AuthLayout><span className="student-kicker">GÓC HỌC TẬP K12</span><h1>Chào em, vào lớp nào!</h1><p>Nhập tên đăng nhập và mật khẩu anh đã gửi riêng cho em.</p><form className="student-auth-form" onSubmit={signIn}><label>Tên đăng nhập<input autoComplete="username" required value={username} onChange={(event) => setUsername(event.target.value)} /></label><label>Mật khẩu<input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label><button type="button" className="student-small-link" onClick={() => setShowPassword((value) => !value)}>{showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}</button>{error && <Notice error>{error}</Notice>}<button type="submit" disabled={busy}>{busy ? 'Đang đăng nhập...' : 'Đăng nhập'}</button></form>{new URLSearchParams(window.location.search).has('changed') && <Notice>Đã đổi mật khẩu. Em đăng nhập lại bằng mật khẩu mới nhé.</Notice>}<a className="student-small-link" href="/student/reset-password">Quên mật khẩu?</a><p className="student-privacy-short">Thông tin học tập chỉ dành cho em và người quản lý lớp. Nếu cần chỉnh sửa hoặc yêu cầu xóa, hãy liên hệ anh qua kênh liên lạc của lớp.</p></AuthLayout>
 }
 
 function ResetPassword() {
-  const [email, setEmail] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  async function requestReset(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true); setMessage('')
-    try {
-      const { error } = await requireSupabase().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/student/set-password` })
-      if (error) throw error
-      setMessage('Nếu email có tài khoản K12, em sẽ nhận được hướng dẫn đặt lại mật khẩu. Kiểm tra cả thư mục Spam nhé.')
-    } catch { setMessage('Chưa gửi được email lúc này. Em thử lại sau hoặc liên hệ anh nhé.') }
-    finally { setBusy(false) }
-  }
-  return <AuthLayout><span className="student-kicker">TÀI KHOẢN HỌC SINH</span><h1>Đặt lại mật khẩu</h1><p>Nhập email nhận lời mời để lấy liên kết mới.</p><form className="student-auth-form" onSubmit={requestReset}><label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label><button type="submit" disabled={busy}>{busy ? 'Đang gửi...' : 'Gửi liên kết'}</button></form>{message && <Notice>{message}</Notice>}<a className="student-small-link" href="/student/login">← Quay lại đăng nhập</a></AuthLayout>
+  return <AuthLayout><span className="student-kicker">TÀI KHOẢN HỌC SINH</span><h1>Quên mật khẩu?</h1><p>Em liên hệ trực tiếp với anh qua kênh liên lạc của lớp. Sau khi xác minh đúng em, anh sẽ cấp mật khẩu mới và gửi riêng cho em.</p><p>Em sẽ đổi mật khẩu đó ngay khi đăng nhập. Website không yêu cầu email hay số điện thoại.</p><a className="student-small-link" href="/student/login">← Quay lại đăng nhập</a></AuthLayout>
 }
 
 function SetPassword() {
   const [access, setAccess] = useState<'checking' | 'ready' | 'missing'>('checking')
+  const [currentPassword, setCurrentPassword] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
@@ -79,20 +78,27 @@ function SetPassword() {
   useEffect(() => {
     if (!supabase) { setAccess('missing'); return }
     let active = true
-    void supabase.auth.getUser().then(({ data }) => { if (active) setAccess(data.user ? 'ready' : 'missing') })
+    void supabase.auth.getUser().then(async ({ data }) => {
+      const state = data.user ? await getStudentAccessState() : 'blocked'
+      if (active) setAccess(state === 'blocked' ? 'missing' : 'ready')
+    })
       .catch(() => { if (active) setAccess('missing') })
     return () => { active = false }
   }, [])
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (password !== confirmation) { setError('Hai lần nhập mật khẩu chưa khớp.'); return }
-    if (password.length < 10) { setError('Mật khẩu cần ít nhất 10 ký tự.'); return }
+    if (password.length < 10 || password.length > 128) { setError('Mật khẩu cần từ 10 đến 128 ký tự.'); return }
     setBusy(true); setError('')
-    try { await setStudentPassword(password); window.location.assign('/student') }
+    try {
+      await setStudentPassword(currentPassword, password)
+      await requireSupabase().auth.signOut({ scope: 'local' })
+      window.location.assign('/student/login?changed=1')
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa đặt được mật khẩu. Em thử lại nhé.') }
-    finally { setBusy(false) }
+    finally { setBusy(false); setCurrentPassword(''); setPassword(''); setConfirmation('') }
   }
-  return <AuthLayout><span className="student-kicker">XÁC NHẬN TÀI KHOẢN</span><h1>Đặt mật khẩu của em</h1>{access === 'checking' ? <p>Đang kiểm tra liên kết email...</p> : access === 'missing' ? <><Notice error>Liên kết đã hết hạn hoặc chưa xác nhận. Hãy xin anh gửi lại lời mời, hoặc yêu cầu đặt lại mật khẩu.</Notice><a href="/student/reset-password">Lấy liên kết mới</a></> : <><p>Chọn mật khẩu riêng từ 10 ký tự. Anh sẽ không nhìn thấy mật khẩu của em.</p><form className="student-auth-form" onSubmit={save}><label>Mật khẩu mới<input type="password" autoComplete="new-password" minLength={10} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} /></label><label>Nhập lại mật khẩu<input type="password" autoComplete="new-password" minLength={10} maxLength={128} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>{error && <Notice error>{error}</Notice>}<button disabled={busy} type="submit">{busy ? 'Đang lưu...' : 'Lưu mật khẩu và vào lớp'}</button></form></>}</AuthLayout>
+  return <AuthLayout><span className="student-kicker">BẢO VỆ TÀI KHOẢN</span><h1>Đổi mật khẩu của em</h1>{access === 'checking' ? <p>Đang kiểm tra phiên đăng nhập...</p> : access === 'missing' ? <><Notice error>Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa. Em liên hệ anh nếu cần cấp lại mật khẩu.</Notice><a href="/student/login">Quay lại đăng nhập</a></> : <><p>Nhập mật khẩu đang dùng rồi chọn mật khẩu riêng từ 10 ký tự. Sau khi lưu, em đăng nhập lại.</p><form className="student-auth-form" onSubmit={save}><label>Mật khẩu hiện tại<input type="password" autoComplete="current-password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label><label>Mật khẩu mới<input type="password" autoComplete="new-password" minLength={10} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} /></label><label>Nhập lại mật khẩu<input type="password" autoComplete="new-password" minLength={10} maxLength={128} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>{error && <Notice error>{error}</Notice>}<button disabled={busy} type="submit">{busy ? 'Đang lưu...' : 'Đổi mật khẩu'}</button></form></>}</AuthLayout>
 }
 
 function StudentNav() {
@@ -129,7 +135,7 @@ function Progress({ bundle }: { bundle: StudentBundle }) {
 
 function Profile({ bundle }: { bundle: StudentBundle }) {
   const { profile, survey, notes } = bundle
-  return <><div className="student-page-heading"><span className="student-kicker">HỒ SƠ CỦA EM</span><h1>{profile.nickname}</h1><p>{profile.student_code} · Tham gia {vnDate(profile.joined_at)}</p></div><section className="student-panel"><h2>Khảo sát đầu vào</h2>{survey ? <dl className="student-fields"><div><dt>Điểm Toán tự đánh giá</dt><dd>{survey.math_score}/10</dd></div><div><dt>Thời gian em chọn</dt><dd>{survey.daily_study_minutes} phút/ngày</dd></div><div><dt>Kiến thức em muốn bổ trợ</dt><dd>{survey.weak_math_topics.join(', ') || 'Chưa chọn'}</dd></div><div><dt>Khó khăn em chia sẻ</dt><dd>{survey.learning_difficulties.join(', ') || 'Chưa có'}</dd></div><div><dt>Chia sẻ thêm</dt><dd>{survey.additional_note || 'Chưa có'}</dd></div></dl> : <p>Hồ sơ của em được anh thêm thủ công, chưa có khảo sát liên kết.</p>}<p className="student-footnote">Đây là câu trả lời ban đầu của em, không phải điểm kiểm tra thực tế.</p></section><section className="student-panel"><h2>Nhận xét dành cho em</h2>{notes.length ? <div className="student-note-list">{notes.map((note) => <article key={note.id}><time>{vnDate(note.created_at)}</time><p>{note.content}</p></article>)}</div> : <p>Chưa có nhận xét được chia sẻ.</p>}</section><section className="student-panel"><h2>Dữ liệu và quyền riêng tư</h2><p>Thông tin khảo sát, mục tiêu và quá trình học dùng để anh hỗ trợ em học Toán. Chỉ em và Admin của lớp được xem hồ sơ riêng của em. Ghi chú nội bộ chỉ dành cho Admin.</p><p>Em hoặc phụ huynh/người giám hộ có thể liên hệ anh qua kênh liên lạc của lớp để yêu cầu xem, chỉnh sửa hoặc xóa dữ liệu. Anh sẽ xác minh người yêu cầu trước khi xử lý.</p></section></>
+  return <><div className="student-page-heading"><span className="student-kicker">HỒ SƠ CỦA EM</span><h1>{profile.nickname}</h1><p>{profile.student_code} · Tham gia {vnDate(profile.joined_at)}</p><p>Tên đăng nhập: {profile.username}</p><a href="/student/set-password">Đổi mật khẩu →</a></div><section className="student-panel"><h2>Khảo sát đầu vào</h2>{survey ? <dl className="student-fields"><div><dt>Điểm Toán tự đánh giá</dt><dd>{survey.math_score}/10</dd></div><div><dt>Thời gian em chọn</dt><dd>{survey.daily_study_minutes} phút/ngày</dd></div><div><dt>Kiến thức em muốn bổ trợ</dt><dd>{survey.weak_math_topics.join(', ') || 'Chưa chọn'}</dd></div><div><dt>Khó khăn em chia sẻ</dt><dd>{survey.learning_difficulties.join(', ') || 'Chưa có'}</dd></div><div><dt>Chia sẻ thêm</dt><dd>{survey.additional_note || 'Chưa có'}</dd></div></dl> : <p>Hồ sơ của em được anh thêm thủ công, chưa có khảo sát liên kết.</p>}<p className="student-footnote">Đây là câu trả lời ban đầu của em, không phải điểm kiểm tra thực tế.</p></section><section className="student-panel"><h2>Nhận xét dành cho em</h2>{notes.length ? <div className="student-note-list">{notes.map((note) => <article key={note.id}><time>{vnDate(note.created_at)}</time><p>{note.content}</p></article>)}</div> : <p>Chưa có nhận xét được chia sẻ.</p>}</section><section className="student-panel"><h2>Dữ liệu và quyền riêng tư</h2><p>Thông tin khảo sát, mục tiêu và quá trình học dùng để anh hỗ trợ em học Toán. Chỉ em và Admin của lớp được xem hồ sơ riêng của em. Ghi chú nội bộ chỉ dành cho Admin.</p><p>Em hoặc phụ huynh/người giám hộ có thể liên hệ anh qua kênh liên lạc của lớp để yêu cầu xem, chỉnh sửa hoặc xóa dữ liệu. Anh sẽ xác minh người yêu cầu trước khi xử lý.</p></section></>
 }
 
 function SurveyDetails({ bundle }: { bundle: StudentBundle }) {
@@ -155,6 +161,9 @@ export default function StudentApp() {
     try {
       const { data: { user }, error } = await supabase.auth.getUser()
       if (error || !user) { setBundle(null); setAccess('guest'); return }
+      const state = await getStudentAccessState()
+      if (state === 'change_password') { setBundle(null); setAccess('change_password'); return }
+      if (state !== 'active') { setBundle(null); setAccess('restricted'); return }
       const profile = await getMyProfile(user.id)
       if (!profile || profile.status !== 'active') { setBundle(null); setAccess('restricted'); return }
       const data = await getStudentBundle(profile)
@@ -172,12 +181,14 @@ export default function StudentApp() {
   }, [load])
   useEffect(() => {
     if (route === 'login' && access === 'active') window.location.replace('/student')
+    if (access === 'change_password') window.location.replace('/student/set-password')
   }, [access])
   async function signOut() { await requireSupabase().auth.signOut(); window.location.assign('/student/login') }
   if (route === 'reset') return <ResetPassword />
   if (route === 'set-password') return <SetPassword />
   if (access === 'loading') return <AuthLayout><p>Đang mở góc học tập của em...</p></AuthLayout>
   if (access === 'guest') return <StudentLogin />
+  if (access === 'change_password') return <AuthLayout><p>Em cần đổi mật khẩu khởi tạo trước khi vào lớp.</p><a href="/student/set-password">Đổi mật khẩu →</a></AuthLayout>
   if (access === 'restricted') return <AuthLayout><h1>Chưa vào được góc học tập</h1><p>Tài khoản này chưa kích hoạt, đã tạm khóa hoặc không có quyền học sinh. Em liên hệ anh để kiểm tra nhé.</p><button className="student-signout" type="button" onClick={() => void signOut()}>Đăng xuất</button></AuthLayout>
   if (access === 'error' || !bundle) return <AuthLayout><Notice error>{message || 'Chưa tải được trang này.'}</Notice><button className="student-signout" type="button" onClick={() => void load()}>Thử lại</button></AuthLayout>
   if (route === 'login') return <AuthLayout><p>Đang vào góc học tập...</p><a href="/student">Tiếp tục →</a></AuthLayout>

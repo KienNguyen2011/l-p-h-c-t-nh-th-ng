@@ -1,0 +1,328 @@
+{
+  "id": "a3-can-bac-hai-01",
+  "version": 1,
+  "status": "draft",
+  "teacherApproved": false,
+  "title": "Căn bậc hai: điều kiện xác định và giá trị tuyệt đối",
+  "topic": "A3",
+  "subtopics": [
+    "Điều kiện căn thức",
+    "Căn của bình phương",
+    "Rút gọn căn thức"
+  ],
+  "prerequisites": [
+    "Số thực không âm",
+    "Bình phương và giá trị tuyệt đối"
+  ],
+  "audience": "Toán lớp 9, ôn tuyển sinh lớp 10",
+  "sourceNotes": [
+    {
+      "id": "S05",
+      "scope": "Tham khảo phân dạng rút gọn và điều kiện xác định; không dùng lại bài cụ thể."
+    },
+    {
+      "id": "S01",
+      "scope": "Tham khảo kiểu câu hỏi trắc nghiệm; toàn bộ số liệu và lời giải dưới đây do K12 tự soạn."
+    },
+    {
+      "url": "https://thcs.toanmath.com/tai-lieu-toan-on-thi-vao-lop-10",
+      "scope": "Danh mục nguồn để đối chiếu phạm vi chuyên đề."
+    }
+  ],
+  "objectives": [
+    "Xác định miền của căn bậc hai và điều kiện mẫu số.",
+    "Giải thích vì sao √(t²)=|t|.",
+    "Rút gọn căn thức và kiểm tra nghiệm sau khi bình phương."
+  ],
+  "lesson": [
+    {
+      "heading": "Căn bậc hai có nghĩa khi nào?",
+      "body": "Với số thực A, √A có nghĩa khi A ≥ 0 và luôn nhận giá trị không âm. Nếu căn nằm ở mẫu, phải thêm điều kiện mẫu khác 0."
+    },
+    {
+      "heading": "Căn của một bình phương",
+      "body": "√(t²)=|t|. Nếu t ≥ 0 thì kết quả là t; nếu t < 0 thì kết quả là −t. Không được tự bỏ dấu giá trị tuyệt đối."
+    },
+    {
+      "heading": "Biến đổi căn thức",
+      "body": "Với A,B ≥ 0, √A·√B=√(AB). Với A ≥ 0 và B > 0, √A/√B=√(A/B). Khi giải phương trình có căn, kiểm tra nghiệm trong phương trình ban đầu sau phép bình phương."
+    }
+  ],
+  "examples": [
+    {
+      "problem": "Rút gọn √48 − √3.",
+      "steps": [
+        "48=16·3 nên √48=4√3.",
+        "Vậy √48−√3=3√3."
+      ],
+      "answer": "3√3"
+    },
+    {
+      "problem": "Tính √((x−2)²) khi x<2.",
+      "steps": [
+        "Theo quy tắc, √((x−2)²)=|x−2|.",
+        "Vì x−2<0 nên |x−2|=2−x."
+      ],
+      "answer": "2−x"
+    },
+    {
+      "problem": "Tìm điều kiện xác định của √(2x−1)/(x−4).",
+      "steps": [
+        "2x−1≥0 nên x≥1/2.",
+        "Mẫu x−4 khác 0 nên x≠4.",
+        "Lấy giao hai điều kiện."
+      ],
+      "answer": "x≥1/2 và x≠4"
+    }
+  ],
+  "flashcards": [
+    {
+      "front": "√A có nghĩa khi nào trong tập số thực?",
+      "back": "Khi A≥0."
+    },
+    {
+      "front": "√(t²) bằng gì?",
+      "back": "|t|, không luôn bằng t."
+    },
+    {
+      "front": "Khi nào √(t²)=t?",
+      "back": "Khi t≥0."
+    },
+    {
+      "front": "Nếu √A ở mẫu số thì điều kiện nào?",
+      "back": "A>0, vì mẫu không được bằng 0."
+    },
+    {
+      "front": "Điều kiện của √A/√B?",
+      "back": "A≥0 và B>0."
+    },
+    {
+      "front": "Sau khi bình phương hai vế phương trình có căn cần làm gì?",
+      "back": "Thử nghiệm vào phương trình ban đầu để loại nghiệm ngoại lai."
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "difficulty": "CB",
+      "kind": "Giá trị căn",
+      "stem": "Giá trị của √81 là bao nhiêu?",
+      "options": [
+        "−9",
+        "9",
+        "±9",
+        "18"
+      ],
+      "correct": 1,
+      "solution": "9²=81 và căn bậc hai số học không âm, nên √81=9."
+    },
+    {
+      "id": "q2",
+      "difficulty": "CB",
+      "kind": "Căn của bình phương",
+      "stem": "Giá trị của √((−7)²) là bao nhiêu?",
+      "options": [
+        "−7",
+        "49",
+        "7",
+        "±7"
+      ],
+      "correct": 2,
+      "solution": "Căn bậc hai số học không âm, nên √((−7)²)=|−7|=7, không phải −7."
+    },
+    {
+      "id": "q3",
+      "difficulty": "TH",
+      "kind": "Điều kiện xác định",
+      "stem": "√(7−x) có nghĩa với những x nào?",
+      "options": [
+        "x≥7",
+        "x<7",
+        "x≤7",
+        "mọi số thực"
+      ],
+      "correct": 2,
+      "solution": "7−x≥0 tương đương x≤7. Giá trị x=7 vẫn hợp lệ."
+    },
+    {
+      "id": "q4",
+      "difficulty": "CB",
+      "kind": "Đưa thừa số ra ngoài căn",
+      "stem": "Rút gọn √75.",
+      "options": [
+        "25√3",
+        "3√5",
+        "5√3",
+        "15√3"
+      ],
+      "correct": 2,
+      "solution": "75=25·3 nên √75=5√3."
+    },
+    {
+      "id": "q5",
+      "difficulty": "TH",
+      "kind": "Tích hai căn",
+      "stem": "Tính √12·√3.",
+      "options": [
+        "√15",
+        "6",
+        "18",
+        "3√12"
+      ],
+      "correct": 1,
+      "solution": "Hai số dưới căn không âm nên √12·√3=√36=6."
+    },
+    {
+      "id": "q6",
+      "difficulty": "TH",
+      "kind": "Thương hai căn",
+      "stem": "Tính √98/√2.",
+      "options": [
+        "49",
+        "7",
+        "√96",
+        "14"
+      ],
+      "correct": 1,
+      "solution": "Vì 2>0, √98/√2=√49=7."
+    },
+    {
+      "id": "q7",
+      "difficulty": "TH",
+      "kind": "Căn của bình phương",
+      "stem": "Với x<5, √((x−5)²) bằng gì?",
+      "options": [
+        "x−5",
+        "5−x",
+        "(x−5)²",
+        "5+x"
+      ],
+      "correct": 1,
+      "solution": "√((x−5)²)=|x−5|. Khi x<5 thì |x−5|=5−x."
+    },
+    {
+      "id": "q8",
+      "difficulty": "VD",
+      "kind": "Phương trình có căn",
+      "stem": "Nghiệm của √(x+7)=5 là bao nhiêu?",
+      "options": [
+        "12",
+        "18",
+        "25",
+        "32"
+      ],
+      "correct": 1,
+      "solution": "Bình phương được x+7=25 nên x=18. Thử lại √25=5."
+    },
+    {
+      "id": "q9",
+      "difficulty": "TH",
+      "kind": "Điều kiện bỏ giá trị tuyệt đối",
+      "stem": "Đẳng thức √(x²)=x đúng khi nào?",
+      "options": [
+        "x≤0",
+        "x≥0",
+        "x≠0",
+        "mọi số thực"
+      ],
+      "correct": 1,
+      "solution": "√(x²)=|x|. |x|=x đúng và chỉ đúng khi x≥0."
+    },
+    {
+      "id": "q10",
+      "difficulty": "TH",
+      "kind": "So sánh căn thức",
+      "stem": "So sánh √18 và 3√2.",
+      "options": [
+        "√18>3√2",
+        "√18<3√2",
+        "√18=3√2",
+        "không so sánh được"
+      ],
+      "correct": 2,
+      "solution": "Vì 18=9·2 và hai thừa số không âm, √18=√9·√2=3√2."
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "difficulty": "TH",
+      "kind": "Rút gọn căn thức",
+      "problem": "Rút gọn √72−√8.",
+      "steps": [
+        "√72=√(36·2)=6√2 và √8=√(4·2)=2√2.",
+        "Hiệu bằng 4√2."
+      ],
+      "answer": "4√2"
+    },
+    {
+      "id": "e2",
+      "difficulty": "TH",
+      "kind": "Điều kiện xác định",
+      "problem": "Tìm điều kiện xác định của √(2x−5)/(x−4).",
+      "steps": [
+        "2x−5≥0, suy ra x≥5/2.",
+        "x−4≠0, suy ra x≠4.",
+        "Kết hợp hai điều kiện."
+      ],
+      "answer": "x≥5/2 và x≠4"
+    },
+    {
+      "id": "e3",
+      "difficulty": "VD",
+      "kind": "Giá trị tuyệt đối",
+      "problem": "Rút gọn √((x−3)²)+√((x+1)²) với −1≤x<3.",
+      "steps": [
+        "Biểu thức bằng |x−3|+|x+1|.",
+        "Trên miền đã cho, x−3<0 và x+1≥0.",
+        "Suy ra (3−x)+(x+1)=4."
+      ],
+      "answer": "4"
+    },
+    {
+      "id": "e4",
+      "difficulty": "VD",
+      "kind": "Phương trình có căn",
+      "problem": "Giải phương trình √(x+9)=x−3.",
+      "steps": [
+        "Vế phải không âm nên x≥3.",
+        "Bình phương: x+9=(x−3)², tương đương x(x−7)=0.",
+        "Chỉ x=7 thỏa x≥3; thử lại √16=4=7−3."
+      ],
+      "answer": "x=7"
+    }
+  ],
+  "commonErrors": [
+    {
+      "error": "Viết √(x²)=x với mọi x.",
+      "correction": "Dùng |x|, sau đó xét dấu của x."
+    },
+    {
+      "error": "Bình phương rồi giữ cả nghiệm ngoại lai.",
+      "correction": "Kiểm điều kiện và thay lại vào phương trình ban đầu."
+    },
+    {
+      "error": "Chỉ xét căn mà quên mẫu.",
+      "correction": "Với biểu thức phân thức, mẫu phải khác 0."
+    }
+  ],
+  "practicePlans": [
+    {
+      "minutes": 10,
+      "sequence": "2 phút lý thuyết, 2 phút flashcard, 4 phút câu q1–q3, 2 phút xem lỗi."
+    },
+    {
+      "minutes": 15,
+      "sequence": "3 phút lý thuyết, 2 phút flashcard, 6 phút câu q1–q6, 2 phút bài e1, 2 phút xem lỗi."
+    },
+    {
+      "minutes": 20,
+      "sequence": "4 phút lý thuyết, 2 phút flashcard, 7 phút câu q1–q7, 5 phút bài e1–e2, 2 phút xem lỗi."
+    }
+  ],
+  "verification": {
+    "status": "independently_checked",
+    "teacherApproved": false,
+    "notes": "Đã đối chiếu điều kiện, đáp án, trường hợp biên và lời giải bằng tests/content-a3.mjs; vẫn chờ giáo viên duyệt trước khi đưa vào ngân hàng câu hỏi."
+  }
+}

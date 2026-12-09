@@ -1,0 +1,58 @@
+name: K12 local integration
+
+on:
+  push:
+    branches: [feature/student-management-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k12-local-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check source and isolated database logic
+        run: |
+          npm run lint
+          npm run build
+          npm run test:db
+          npm run test:v2-db
+          npm run test:username-db
+          npm run test:v2-api
+          npm run test:content-a3
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.84.2
+      - name: Prepare disposable local Supabase project
+        run: |
+          mkdir -p "$RUNNER_TEMP/k12-local"
+          cd "$RUNNER_TEMP/k12-local"
+          supabase init
+          mkdir -p supabase/migrations
+          cp "$GITHUB_WORKSPACE/supabase/schema.sql" supabase/migrations/20261129000000_initial.sql
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261130000001_student_management_v2.sql" supabase/migrations/
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261208000002_student_username_auth.sql" supabase/migrations/
+      - name: Start Auth and Data API on Docker with synthetic data
+        working-directory: ${{ runner.temp }}/k12-local
+        run: supabase start -x studio,imgproxy,storage-api,realtime,postgres-meta,edge-runtime,logflare,vector,supavisor
+      - name: Test real Auth, Functions and RLS
+        working-directory: ${{ runner.temp }}/k12-local
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/k12-local-env"
+          set -a
+          source "$RUNNER_TEMP/k12-local-env"
+          set +a
+          cd "$GITHUB_WORKSPACE"
+          npx tsx --test tests/local-supabase.test.ts

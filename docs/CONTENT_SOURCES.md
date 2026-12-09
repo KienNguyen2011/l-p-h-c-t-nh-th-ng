@@ -6,7 +6,7 @@
 
 - Đã tìm thấy **13 PDF, tổng 1.040 trang** theo metadata trong `learning-resources/` do chủ dự án cung cấp. Đã mở, trích văn bản trang đầu/mục lục và xem ảnh trang đầu của cả 13 tệp; với tài liệu Thầy Cường Pleiku đã rà thêm các tiêu đề xuyên suốt 143 trang. **Chưa đọc và kiểm chứng từng bài trong toàn bộ 1.040 trang.**
 - Đã truy cập trang [Tài liệu Toán ôn thi vào lớp 10 của ToanMath](https://thcs.toanmath.com/tai-lieu-toan-on-thi-vao-lop-10) và các bài giới thiệu tương ứng. Tên và số trang của 11 PDF tương ứng với danh mục web; chưa đối chiếu mã băm để khẳng định tệp local chính là bản tải từ các trang đó.
-- Chưa dùng bất kỳ câu hỏi, hình vẽ hoặc lời giải nào từ PDF để xuất bản trong K12. Chưa xác minh điều khoản cho phép tái sử dụng của các tài liệu. Hướng sử dụng hiện tại: **đọc làm tham khảo nội bộ, tự biên soạn nội dung mới và dẫn liên kết đến trang gốc**.
+- Chưa dùng bất kỳ câu hỏi, hình vẽ hoặc lời giải nào từ PDF để xuất bản trong K12. Chưa xác minh điều khoản cho phép tái sử dụng của các tài liệu. Đã soạn một gói A3 **nguyên bản, nháp**, dùng S01/S05 để tham khảo phân dạng; chưa công bố cho học sinh.
 - Hai PDF của Nguyễn Đăng Khoa và Thầy Cường Pleiku có trong thư mục local; nguồn tải chính thức và quyền phân phối chưa xác minh. Trang [Mê Toán giới thiệu tài liệu Nguyễn Đăng Khoa](https://metoan.com/post/kien-thuc-kinh-nghiem-trai-nghiem-lam-bai-hinh-hoc-toan-chung-cho-hoc-sinh-lop-9) và [bản đăng lại tài liệu học kì II trên Scribd](https://www.scribd.com/document/1075070929/Tai-Lieu-Hoc-Them-Mon-Toan-9-Sach-Ket-Noi-Tri-Thuc-Voi-Cuoc-Song-Hoc-Ki-2) là liên kết tham khảo, chưa chứng minh nơi phát hành gốc.
 
 ## Danh mục từng tệp
@@ -38,6 +38,8 @@ Trong cột “dạng / mức độ”, mức độ là **phân loại dự ki�
 5. Chỉ chuyển nội dung sang trạng thái xuất bản sau khi người biên soạn và giáo viên K12 duyệt nội dung, bản quyền, mức độ và lời giải. Ghi phiên bản, nguồn tham khảo và biên bản kiểm tra trong CMS.
 
 ## Khoảng trống nguồn hiện tại
+
+Gói đầu tiên ở `content/drafts/a3-can-bac-hai-01.json`: một bài về căn bậc hai/điều kiện xác định, 6 flashcard, 10 câu trắc nghiệm, 4 bài tập có lời giải và lộ trình 10/15/20 phút. `tests/content-a3.mjs` kiểm tra đáp án, biên và phép biến đổi số học độc lập. Trạng thái vẫn là **draft**, `teacherApproved=false`; chưa đưa vào website hoặc ngân hàng câu hỏi đã duyệt.
 
 - Chưa có bộ đề tuyển sinh **chính thức theo địa phương và năm thi** được xác minh trong thư mục. Định dạng tuyển sinh lớp 10 không được suy ra từ tài liệu trắc nghiệm S01; phải đối chiếu thông báo và đề của Sở GDĐT nơi học sinh dự thi.
 - Chưa có bằng chứng cho phép tái phân phối nguyên PDF/hình vẽ/đề bài của bất kỳ tệp nào.

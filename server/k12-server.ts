@@ -6,7 +6,6 @@ export interface ServerConfig {
   supabaseUrl: string
   secretKey: string
   publishableKey: string
-  siteOrigin: string
 }
 
 export class ApiError extends Error {
@@ -17,22 +16,20 @@ export function readServerConfig(): ServerConfig {
   const supabaseUrl = process.env.SUPABASE_URL?.trim()
   const secretKey = process.env.SUPABASE_SECRET_KEY?.trim()
   const publishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
-  const siteUrl = process.env.STUDENT_SITE_URL?.trim()
-  if (!supabaseUrl || !secretKey || !publishableKey || !siteUrl) {
+  if (!supabaseUrl || !secretKey || !publishableKey) {
     throw new ApiError(503, 'configuration_missing', 'Chưa cấu hình dịch vụ tài khoản học sinh.')
   }
   let url: URL
-  let site: URL
-  try { url = new URL(supabaseUrl); site = new URL(siteUrl) }
+  try { url = new URL(supabaseUrl) }
   catch { throw new ApiError(503, 'configuration_invalid', 'Cấu hình URL tài khoản học sinh không hợp lệ.') }
-  if (url.protocol !== 'https:' || url.hostname !== k12Host || url.pathname !== '/' || url.search || url.hash) {
+  const local = process.env.K12_ALLOW_LOCAL_SUPABASE === '1'
+    && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)
+    && url.port === '54321'
+  if ((!local && (url.protocol !== 'https:' || url.hostname !== k12Host))
+    || url.pathname !== '/' || url.search || url.hash) {
     throw new ApiError(503, 'wrong_project', 'Dịch vụ tài khoản không trỏ tới Supabase K12.')
   }
-  if (!['https:', 'http:'].includes(site.protocol) || (site.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(site.hostname))
-    || site.pathname !== '/' || site.search || site.hash) {
-    throw new ApiError(503, 'site_url_invalid', 'STUDENT_SITE_URL cần là origin HTTPS của website K12.')
-  }
-  return { supabaseUrl: url.origin, secretKey, publishableKey, siteOrigin: site.origin }
+  return { supabaseUrl: url.origin, secretKey, publishableKey }
 }
 
 const authOptions = { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
@@ -46,6 +43,38 @@ export function userClient(config: ServerConfig, token: string) {
     auth: authOptions,
     global: { headers: { Authorization: `Bearer ${token}` } },
   })
+}
+
+export function publicClient(config: ServerConfig) {
+  return createClient(config.supabaseUrl, config.publishableKey, { auth: authOptions })
+}
+
+export async function verifyStudentPassword(
+  config: ServerConfig, email: string, password: string, expectedUserId: string,
+) {
+  const client = publicClient(config)
+  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  if (error || !data.user || data.user.id !== expectedUserId) {
+    if (data.user) await client.auth.signOut({ scope: 'local' })
+    throw new ApiError(403, 'password_verification_failed', 'Mật khẩu hiện tại không đúng hoặc tài khoản chưa sẵn sàng.')
+  }
+  const { error: signOutError } = await client.auth.signOut({ scope: 'local' })
+  if (signOutError) throw new ApiError(502, 'session_cleanup_failed', 'Chưa xác minh xong phiên kiểm tra. Hãy thử lại.')
+}
+
+// Đăng nhập ngắn bằng mật khẩu đã xác minh rồi signOut(global) là cách Supabase
+// thu hồi refresh token của mọi phiên. JWT cũ còn hạn được RLS chặn riêng.
+export async function revokeStudentSessionsWithPassword(
+  config: ServerConfig, email: string, password: string, expectedUserId: string,
+) {
+  const client = publicClient(config)
+  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  if (error || !data.user || data.user.id !== expectedUserId) {
+    if (data.user) await client.auth.signOut({ scope: 'local' })
+    throw new ApiError(403, 'password_verification_failed', 'Mật khẩu hiện tại không đúng hoặc tài khoản chưa sẵn sàng.')
+  }
+  const { error: signOutError } = await client.auth.signOut({ scope: 'global' })
+  if (signOutError) throw new ApiError(502, 'session_revoke_failed', 'Chưa thu hồi được phiên cũ. Hãy thử lại.')
 }
 
 export async function requireUser(request: Request, service: SupabaseClient): Promise<{ user: User; token: string }> {

@@ -10,6 +10,8 @@
     "lint": "eslint .",
     "test:db": "node tests/schema.mjs",
     "test:v2-db": "node tests/v2-schema.mjs",
+    "test:username-db": "node tests/v2-username-schema.mjs",
+    "test:content-a3": "node tests/content-a3.mjs",
     "test:v2-api": "tsx --test tests/v2-api.test.ts tests/v2-progress.test.ts",
     "test:live-api": "node tests/live-api.mjs",
     "test:live-student": "node tests/live-student.mjs",
