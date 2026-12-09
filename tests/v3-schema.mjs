@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { PGlite } from '@electric-sql/pglite'
+
+const sql = async (path) => readFile(new URL(path, import.meta.url), 'utf8')
+const db = await PGlite.create()
+const admin = '11111111-1111-4111-8111-111111111111'
+const studentA = '22222222-2222-4222-8222-222222222222'
+const studentB = '33333333-3333-4333-8333-333333333333'
+const sessionA = '44444444-4444-4444-8444-444444444444'
+const sessionB = '55555555-5555-4555-8555-555555555555'
+let phase = 'setup'
+
+async function as(role, userId, sessionId, action) {
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [userId ?? ''])
+  await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: userId, session_id: sessionId })])
+  await db.exec(`set role ${role}`)
+  try { return await action() } finally { await db.exec('reset role') }
+}
+async function reject(action, code) {
+  await assert.rejects(action, (error) => !code || error.code === code)
+}
+async function one(query, params = []) { return (await db.query(query, params)).rows[0] }
+
+try {
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role bypassrls;
+    create schema auth;
+    create table auth.users (
+      id uuid primary key, email text unique, email_confirmed_at timestamptz,
+      raw_app_meta_data jsonb not null default '{}'::jsonb,
+      raw_user_meta_data jsonb not null default '{}'::jsonb
+    );
+    create table auth.sessions (
+      id uuid primary key, user_id uuid not null references auth.users(id),
+      created_at timestamptz not null default clock_timestamp()
+    );
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+    $$;
+    create function auth.jwt() returns jsonb language sql stable as $$
+      select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
+    $$;
+    grant usage on schema auth to authenticated;
+    grant execute on function auth.uid(), auth.jwt() to authenticated;
+    insert into auth.users(id,email,email_confirmed_at) values
+      ('${admin}','teacher@example.test',now()),
+      ('${studentA}','synthetic-a@example.test',now()),
+      ('${studentB}','synthetic-b@example.test',now());
+    insert into auth.sessions(id,user_id) values
+      ('${sessionA}','${studentA}'),('${sessionB}','${studentB}');
+  `)
+  await db.exec(await sql('../supabase/schema.sql'))
+  await db.exec(await sql('../supabase/migrations/20261130000001_student_management_v2.sql'))
+  await db.exec(await sql('../supabase/migrations/20261208000002_student_username_auth.sql'))
+  await db.exec(await sql('../supabase/migrations/20261209000003_student_link_nonce.sql'))
+  phase = 'V3 migration'
+  await db.exec(await sql('../supabase/migrations/20261209000004_learning_platform.sql'))
+  const survey = await one(`insert into public.student_surveys
+    (nickname,daily_study_minutes,math_score,available_days,schedule_undecided,weak_math_topics)
+    values ('Học sinh khảo sát',15,6,array['thu-2'],false,array['Căn thức']) returning id`)
+  await db.exec(`insert into public.admin_users(user_id) values ('${admin}');`)
+  const profileA = await one(`insert into public.student_profiles
+    (auth_user_id,survey_id,nickname,status,baseline_math_score,baseline_daily_minutes,
+     username,activated_at,joined_at)
+    values ($1,$2,'Bạn A','active',6,15,'student_a',now(),now()) returning id`, [studentA, survey.id])
+  const profileB = await one(`insert into public.student_profiles
+    (auth_user_id,nickname,status,baseline_daily_minutes,username,activated_at,joined_at)
+    values ($1,'Bạn B','active',10,'student_b',now(),now()) returning id`, [studentB])
+
+  phase = 'content permission and publication'
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query(`insert into public.learning_topics(code,title) values ('A1','Phương trình')`)), '42501')
+  const topic = await as('authenticated', admin, null, () =>
+    one(`insert into public.learning_topics(code,title,summary)
+      values ('A1','Phương trình','Lập phương trình và kiểm tra điều kiện') returning id`))
+  const lesson = await as('authenticated', admin, null, () =>
+    one(`insert into public.learning_lessons(topic_id,title,body)
+      values ($1,'Lập phương trình','Đặt ẩn và thử nghiệm.') returning id`, [topic.id]))
+  const card = await as('authenticated', admin, null, () =>
+    one(`insert into public.learning_flashcards(lesson_id,front,back)
+      values ($1,'Bước đầu là gì?','Đặt ẩn có điều kiện.') returning id`, [lesson.id]))
+  await as('authenticated', studentA, sessionA, async () => {
+    assert.equal((await one('select count(*)::int as n from public.learning_topics')).n, 0)
+    assert.equal((await one('select count(*)::int as n from public.learning_lessons')).n, 0)
+  })
+  await as('authenticated', admin, null, async () => {
+    await db.query(`update public.learning_topics set status='published' where id=$1`, [topic.id])
+    await db.query(`update public.learning_lessons set status='published' where id=$1`, [lesson.id])
+    await db.query(`update public.learning_flashcards set status='published' where id=$1`, [card.id])
+  })
+  await as('authenticated', studentA, sessionA, async () => {
+    assert.equal((await one('select count(*)::int as n from public.learning_topics')).n, 1)
+    assert.equal((await one('select count(*)::int as n from public.learning_lessons')).n, 1)
+    assert.equal((await one('select count(*)::int as n from public.learning_flashcards')).n, 1)
+    assert.ok((await one('select public.review_flashcard($1,$2) as next', [card.id, 'review'])).next)
+    assert.equal((await one('select recall_level from public.flashcard_reviews')).recall_level, 'review')
+  })
+  await as('authenticated', studentB, sessionB, async () => {
+    assert.equal((await one('select count(*)::int as n from public.flashcard_reviews')).n, 0)
+  })
+
+  const question = await as('authenticated', admin, null, () =>
+    one(`insert into public.learning_questions(topic_id,lesson_id,stem,options,difficulty)
+      values ($1,$2,'Giải phương trình 2x + 3 = 9',
+        '["1","2","3","4"]'::jsonb,'CB') returning id`, [topic.id, lesson.id]))
+  await as('authenticated', admin, null, () =>
+    db.query(`insert into public.learning_question_keys(question_id,correct_index,explanation)
+      values ($1,2,'Trừ 3 hai vế rồi chia 2, được x = 3.')`, [question.id]))
+  const quiz = await as('authenticated', admin, null, () =>
+    one(`insert into public.learning_quizzes(topic_id,title,recommended_minutes)
+      values ($1,'Luyện phương trình',10) returning id`, [topic.id]))
+  await as('authenticated', admin, null, () =>
+    db.query(`insert into public.learning_quiz_items(quiz_id,question_id,position)
+      values ($1,$2,1)`, [quiz.id, question.id]))
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query('select public.admin_publish_question($1)', [question.id])), '42501')
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query('select public.admin_publish_quiz($1)', [quiz.id])))
+  await as('authenticated', admin, null, async () => {
+    await db.query('select public.admin_publish_question($1)', [question.id])
+    await db.query('select public.admin_publish_quiz($1)', [quiz.id])
+  })
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query(`update public.learning_questions set stem='Đề đã bị sửa' where id=$1`, [question.id])))
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query(`update public.learning_question_keys set correct_index=1 where question_id=$1`, [question.id])))
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query(`delete from public.learning_quiz_items where quiz_id=$1`, [quiz.id])))
+  await as('authenticated', studentA, sessionA, async () => {
+    assert.equal((await one('select count(*)::int as n from public.learning_questions')).n, 1)
+    assert.equal((await one('select count(*)::int as n from public.learning_question_keys')).n, 0)
+  })
+
+  phase = 'quiz scoring and mistakes'
+  const attemptA = await as('authenticated', studentA, sessionA, () =>
+    one('select public.start_learning_quiz($1) as id', [quiz.id]))
+  const sameAttempt = await as('authenticated', studentA, sessionA, () =>
+    one('select public.start_learning_quiz($1) as id', [quiz.id]))
+  assert.equal(attemptA.id, sameAttempt.id)
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query('select * from public.learning_quiz_review($1)', [attemptA.id])), '42501')
+  await reject(() => as('authenticated', studentB, sessionB, () =>
+    db.query('select public.submit_learning_quiz($1,$2::jsonb)',
+      [attemptA.id, JSON.stringify({ [question.id]: 2 })])), '42501')
+  const first = await as('authenticated', studentA, sessionA, () =>
+    one('select public.submit_learning_quiz($1,$2::jsonb) as result',
+      [attemptA.id, JSON.stringify({ [question.id]: 1 })]))
+  assert.equal(Number(first.result.score), 0)
+  assert.equal(first.result.correct, 0)
+  const repeated = await as('authenticated', studentA, sessionA, () =>
+    one('select public.submit_learning_quiz($1,$2::jsonb) as result',
+      [attemptA.id, JSON.stringify({ [question.id]: 2 })]))
+  assert.equal(repeated.result.alreadySubmitted, true)
+  assert.equal(Number(repeated.result.score), 0)
+  const review = await as('authenticated', studentA, sessionA, () =>
+    one('select * from public.learning_quiz_review($1)', [attemptA.id]))
+  assert.equal(review.correct_index, 2)
+  assert.equal(review.is_correct, false)
+  await reject(() => as('authenticated', studentB, sessionB, () =>
+    db.query('select * from public.learning_quiz_review($1)', [attemptA.id])), '42501')
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query('update public.learning_attempts set score=10 where id=$1', [attemptA.id])), '42501')
+  assert.equal((await one('select wrong_count from public.student_mistakes where profile_id=$1', [profileA.id])).wrong_count, 1)
+  assert.equal((await as('authenticated', studentA, sessionA, () =>
+    one('select * from public.learning_mistake_review($1)', [question.id]))).correct_index, 2)
+  assert.equal((await as('authenticated', studentB, sessionB, () =>
+    one('select count(*)::int as n from public.learning_mistake_review($1)', [question.id]))).n, 0)
+  const attemptAgain = await as('authenticated', studentA, sessionA, () =>
+    one('select public.start_learning_quiz($1) as id', [quiz.id]))
+  assert.notEqual(attemptAgain.id, attemptA.id)
+  const second = await as('authenticated', studentA, sessionA, () =>
+    one('select public.submit_learning_quiz($1,$2::jsonb) as result',
+      [attemptAgain.id, JSON.stringify({ [question.id]: 2 })]))
+  assert.equal(Number(second.result.score), 10)
+  assert.ok((await one('select improved_at from public.student_mistakes where profile_id=$1', [profileA.id])).improved_at)
+
+  phase = 'assignment and suspension'
+  await as('authenticated', admin, null, () =>
+    db.query(`insert into public.learning_assignments(profile_id,quiz_id,teacher_note,created_by)
+      values ($1,$2,'Làm khi rảnh nhé',$3)`, [profileA.id, quiz.id, admin]))
+  await as('authenticated', studentB, sessionB, async () => {
+    assert.equal((await one('select count(*)::int as n from public.learning_assignments')).n, 0)
+    assert.equal((await one('select count(*)::int as n from public.learning_attempts')).n, 0)
+    assert.equal((await one('select count(*)::int as n from public.student_mistakes')).n, 0)
+  })
+  await db.query(`update public.student_profiles set status='suspended' where id=$1`, [profileA.id])
+  await as('authenticated', studentA, sessionA, async () => {
+    assert.equal((await one('select count(*)::int as n from public.learning_topics')).n, 0)
+    assert.equal((await one('select count(*)::int as n from public.learning_attempts')).n, 0)
+    await reject(() => db.query('select public.start_learning_quiz($1)', [quiz.id]), '42501')
+  })
+  assert.equal((await one('select count(*)::int as n from public.student_surveys where id=$1', [survey.id])).n, 1)
+  assert.equal((await one('select count(*)::int as n from public.student_profiles where id=$1', [profileB.id])).n, 1)
+  console.log('V3 schema: draft gate, key isolation, server scoring, idempotency, A/B RLS and mistake history passed')
+} catch (error) {
+  console.error(`V3 schema failed in phase: ${phase}`)
+  throw error
+} finally {
+  await db.close()
+}

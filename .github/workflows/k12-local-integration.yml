@@ -2,7 +2,7 @@ name: K12 local integration
 
 on:
   push:
-    branches: [feature/student-management-v2]
+    branches: [feature/student-management-v2, feature/learning-platform-v3]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,7 @@ jobs:
           npm run test:db
           npm run test:v2-db
           npm run test:username-db
+          npm run test:v3-db
           npm run test:v2-api
       - uses: supabase/setup-cli@v3
         with:
@@ -44,6 +45,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261130000001_student_management_v2.sql" supabase/migrations/
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261208000002_student_username_auth.sql" supabase/migrations/
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000003_student_link_nonce.sql" supabase/migrations/
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000004_learning_platform.sql" supabase/migrations/
       - name: Start Auth and Data API on Docker with synthetic data
         working-directory: ${{ runner.temp }}/k12-local
         run: supabase start -x studio,imgproxy,storage-api,realtime,postgres-meta,edge-runtime,logflare,vector,supavisor
@@ -56,6 +58,7 @@ jobs:
           set +a
           cd "$GITHUB_WORKSPACE"
           npx tsx --test tests/local-supabase.test.ts
+          npx tsx --test tests/local-learning.test.ts
       - name: Inspect synthetic Auth errors after failure
         if: failure()
         run: docker logs supabase_auth_k12-local --tail 80 2>&1 | grep -E 'error|ERROR|failed|Failed' || true
