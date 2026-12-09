@@ -14,7 +14,7 @@
     "test:v2-api": "tsx --test tests/v2-api.test.ts tests/v2-progress.test.ts",
     "test:live-api": "node tests/live-api.mjs",
     "test:live-student": "node tests/live-student.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "node scripts/run-e2e.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

@@ -56,6 +56,18 @@ jobs:
           set +a
           cd "$GITHUB_WORKSPACE"
           npx tsx --test tests/local-supabase.test.ts
+      - name: Verify backup restores into a separate local database
+        run: |
+          set -euo pipefail
+          container=supabase_db_k12-local
+          docker exec "$container" pg_dump -U postgres -d postgres -Fc --no-owner --no-privileges -f /tmp/k12-synthetic.backup
+          docker exec "$container" createdb -U postgres -T template0 k12_restore_check
+          docker exec "$container" pg_restore -U postgres -d k12_restore_check --no-owner --no-privileges --exit-on-error /tmp/k12-synthetic.backup
+          query='select (select count(*) from auth.users), (select count(*) from public.student_surveys), (select count(*) from public.student_profiles), (select count(*) from public.survey_settings)'
+          original=$(docker exec "$container" psql -U postgres -d postgres -Atc "$query")
+          restored=$(docker exec "$container" psql -U postgres -d k12_restore_check -Atc "$query")
+          test "$original" = "$restored"
+          echo "Synthetic Auth, survey, profile and settings row counts match after restore."
       - name: Inspect synthetic Auth errors after failure
         if: failure()
         run: docker logs supabase_auth_k12-local --tail 80 2>&1 | grep -E 'error|ERROR|failed|Failed' || true
