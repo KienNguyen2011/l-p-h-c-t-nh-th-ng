@@ -83,6 +83,10 @@ jobs:
               else
                 echo "Original entries: $(jq 'length' <<< "$original_part")"
                 echo "Restored entries: $(jq 'length' <<< "$restored_part")"
+                if test "$key" = constraints; then
+                  jq -n -c --argjson source "$original_part" --argjson target "$restored_part" \
+                    '{only_source: [$source[] | select(. as $item | ($target | index($item)) == null)][:5], only_restored: [$target[] | select(. as $item | ($source | index($item)) == null)][:5]}'
+                fi
               fi
               mismatch=1
             fi
