@@ -9,6 +9,14 @@ select jsonb_build_object(
     (select count(*) from public.student_profiles),
     (select count(*) from public.survey_settings)
   ),
+  'data', jsonb_build_array(
+    (select md5(coalesce(string_agg(to_jsonb(x)::text, E'\n' order by to_jsonb(x)::text), '')) from auth.users x),
+    (select md5(coalesce(string_agg(to_jsonb(x)::text, E'\n' order by to_jsonb(x)::text), '')) from auth.identities x),
+    (select md5(coalesce(string_agg(to_jsonb(x)::text, E'\n' order by to_jsonb(x)::text), '')) from public.admin_users x),
+    (select md5(coalesce(string_agg(to_jsonb(x)::text, E'\n' order by to_jsonb(x)::text), '')) from public.student_surveys x),
+    (select md5(coalesce(string_agg(to_jsonb(x)::text, E'\n' order by to_jsonb(x)::text), '')) from public.student_profiles x),
+    (select md5(coalesce(string_agg(to_jsonb(x)::text, E'\n' order by to_jsonb(x)::text), '')) from public.survey_settings x)
+  ),
   'columns', (
     select jsonb_agg(jsonb_build_array(n.nspname, c.relname, a.attname,
       a.atttypid::regtype::text, a.attnotnull,
@@ -22,7 +30,9 @@ select jsonb_build_object(
   ),
   'constraints', (
     select jsonb_agg(jsonb_build_array(n.nspname, c.relname, con.conname,
-      con.contype, pg_get_constraintdef(con.oid)) order by n.nspname, c.relname, con.conname)
+      con.contype, con.convalidated, con.condeferrable, con.condeferred,
+      case when con.contype = 'c' then null else pg_get_constraintdef(con.oid) end)
+      order by n.nspname, c.relname, con.conname)
     from pg_constraint con
     join pg_class c on c.oid = con.conrelid
     join pg_namespace n on n.oid = c.relnamespace
