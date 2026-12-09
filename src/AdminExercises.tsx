@@ -72,6 +72,12 @@ export default function AdminExercises() {
     setExerciseId(id)
     setVerified(false)
   }
+  const savedExercise = exercises.find((item) => item.id === exerciseId)
+  const savedKey = keys.find((item) => item.exercise_id === exerciseId)
+  const exerciseNeedsSave = !savedExercise || !savedKey ||
+    savedExercise.lesson_id !== lessonId || savedExercise.title !== title.trim() ||
+    savedExercise.problem !== problem.trim() || savedExercise.difficulty !== difficulty ||
+    savedKey.solution !== solution.trim() || savedKey.source_note !== sourceNote.trim()
   if (loading) return <section className="v2-panel"><h2>Đang tải bài tập...</h2></section>
   return <div className="admin-learning-grid"><section className="v2-panel"><h2>{exerciseId ? 'Sửa bài tập nháp' : 'Tạo bài tập nháp'}</h2>
     {error && <div className="v2-message v2-message-error" role="alert">{error}</div>}
@@ -85,8 +91,8 @@ export default function AdminExercises() {
       <label>Lời giải tham khảo<textarea required rows={7} maxLength={8000} value={solution} onChange={(event) => { setSolution(event.target.value); setVerified(false) }} /></label>
       <label>Ghi chú nguồn nội bộ<textarea maxLength={1000} value={sourceNote} onChange={(event) => { setSourceNote(event.target.value); setVerified(false) }} /></label>
       <button type="submit" className="admin-primary" disabled={busy}>Lưu nháp</button>
-    </form>{exerciseId && <div className="admin-learning-approval"><label><input type="checkbox" checked={verified} onChange={(event) => setVerified(event.target.checked)} /> Tôi đã kiểm tra điều kiện, nghiệm, đơn vị và lời giải độc lập.</label>
-      <button type="button" className="admin-primary" disabled={busy || !verified || exercises.find((item) => item.id === exerciseId)?.status !== 'draft'} onClick={() => void run(async () => {
+    </form>{exerciseId && <div className="admin-learning-approval">{exerciseNeedsSave && <p>Lưu nháp sau khi sửa rồi mới xác nhận kiểm chứng.</p>}<label><input type="checkbox" checked={verified} disabled={busy || exerciseNeedsSave} onChange={(event) => setVerified(event.target.checked)} /> Tôi đã kiểm tra điều kiện, nghiệm, đơn vị và lời giải độc lập.</label>
+      <button type="button" className="admin-primary" disabled={busy || exerciseNeedsSave || !verified || savedExercise?.status !== 'draft'} onClick={() => void run(async () => {
         const { error: publishError } = await requireSupabase().rpc('admin_publish_exercise', { p_exercise_id: exerciseId })
         if (publishError) throw publishError
         setExerciseId(''); setVerified(false)
