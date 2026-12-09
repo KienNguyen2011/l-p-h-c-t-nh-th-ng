@@ -49,8 +49,11 @@ async function handle(request: Request) {
       app_metadata: { k12_profile_id: profileId },
     })
     if (error || !data.user) {
+      const localDetail = config.supabaseUrl.startsWith('http://')
+        ? ` [Local Auth: ${error?.code ?? 'unknown'}; ${error?.message ?? 'no user returned'}]`
+        : ''
       throw new ApiError(409, 'account_creation_failed',
-        'Chưa tạo được tài khoản. Kiểm tra username và cấu hình Auth rồi thử lại.')
+        `Chưa tạo được tài khoản. Kiểm tra username và cấu hình Auth rồi thử lại.${localDetail}`)
     }
     const { data: linked, error: linkError } = await service.from('student_profiles')
       .select('auth_user_id,must_change_password').eq('id', profileId).single()

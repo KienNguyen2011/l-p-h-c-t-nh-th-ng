@@ -10,7 +10,7 @@
 | Cô lập học sinh | RLS dùng Auth UUID, trạng thái active, cờ đổi mật khẩu, session hợp lệ; không cho học sinh tự ghi điểm | PGlite đạt; cần PostgREST local |
 | Đổi/cấp lại mật khẩu | Mật khẩu tạm ngẫu nhiên, hiện một lần; operation ID ngăn hai thao tác đồng thời; signOut toàn cục và dấu thời gian RLS chặn JWT cũ | API mock/PGlite đạt; cần kiểm thử phiên thật |
 | Khảo sát cũ/K11 | Migration bổ sung, không xóa V1; không truy cập K11 | PGlite giữ V1; Production chưa thay đổi |
-| Học liệu | PDF gốc bị ignore; chỉ nội dung nguyên bản ở trạng thái draft | Chưa xuất bản học liệu |
+| Học liệu | PDF gốc và bản nháp có đáp án bị ignore | Commit ddb6a90 từng chứa 10 đáp án A3 trong Git công khai; các câu q1–q10 nghỉ hưu, không dùng làm bài kiểm tra/giao bài |
 
 Rủi ro còn lại: tính hợp lệ email kỹ thuật trên GoTrue, chi tiết session trong auth.sessions, Function Vercel và rollback backup thực tế chưa được kiểm chứng tích hợp. Không đưa khóa Production vào Preview. Supabase Auth có giới hạn tần suất đăng nhập theo IP; cần đối chiếu cấu hình K12 trước mở tài khoản thật.
 

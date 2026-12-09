@@ -31,7 +31,6 @@ jobs:
           npm run test:v2-db
           npm run test:username-db
           npm run test:v2-api
-          npm run test:content-a3
       - uses: supabase/setup-cli@v3
         with:
           version: 2.84.2
@@ -56,3 +55,6 @@ jobs:
           set +a
           cd "$GITHUB_WORKSPACE"
           npx tsx --test tests/local-supabase.test.ts
+      - name: Inspect synthetic Auth errors after failure
+        if: failure()
+        run: docker logs supabase_auth_k12-local --tail 80 2>&1 | grep -E 'error|ERROR|failed|Failed' || true

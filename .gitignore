@@ -4,6 +4,7 @@ dist/
 test-results/
 .local-k12/
 learning-resources/
+content/drafts/
 playwright-report/
 .env*
 !.env.example
