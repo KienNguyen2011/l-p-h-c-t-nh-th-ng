@@ -6,8 +6,9 @@
 
 1. [Workflow Supabase Local #21](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48369505035) của commit `83a4d61` đã xanh: build, lint, migration V1 rồi V2 theo thứ tự, Auth thật, RLS A/B, khảo sát V1, dump và restore dữ liệu giả vào database riêng, đối chiếu hash dữ liệu và metadata. Khi chốt HEAD mới cần workflow của chính HEAD đó xanh lại.
 2. Mốc truy vấn chỉ đọc ngày 10/12: PostgreSQL 17.12, `admin_users=1`, `student_surveys=36`, `survey_settings=1`, `is_open=true`, Auth user/identity đều 1; 2/16/4 cột, cả ba bảng bật RLS, 5 policy và 1 trigger V1 khớp `supabase/schema.sql`. Chạy lại `scripts/verify-k12-v1-readonly.sql` ngay trước và sau migration để bắt thay đổi. Không xuất nội dung khảo sát của học sinh.
-3. Chạy `scripts/backup-k12.ps1` bằng connection string K12 trong `.local-k12/k12-db-url.txt` đã bị Git/Vercel ignore và giới hạn ACL NTFS. Archive giữ cả ownership/GRANT gốc của `auth`, `public` và `app_private` nếu đã tồn tại; khi khôi phục thử trên database local riêng, `scripts/restore-k12-backup-local.ps1` bỏ qua ownership/GRANT chỉ ở đích thử nghiệm. Xác nhận SHA256, đối chiếu số hàng nguồn/đích, Auth, FK, RLS, policy, function; việc đăng nhập Admin trên GoTrue chỉ có thể thử sau khi triển khai được môi trường Auth phù hợp. Không upload archive lên GitHub/Vercel.
-4. Xác nhận Production Vercel vẫn ở commit V1 `eac8d69`; Preview V2 trả JSON ở cả hai Function. Production hiện thiếu `SUPABASE_URL` và `SUPABASE_SECRET_KEY`; giá trị server sẽ chỉ được nhập ở scope Production sau phê duyệt. Không gắn secret Production vào Preview.
+3. Ngày 10/12, `scripts/backup-k12.ps1` đã tạo archive thật `k12-pre-v2-20261209T182134Z.dump` (145817 byte), SHA256 `832F5C42BBC60B38E2DC03EEF6A0041510736AED0693A70BEB436751C60F7B79`. File nằm trong `.local-k12/backups/`, bị Git/Vercel ignore và giới hạn ACL NTFS; archive giữ ownership/GRANT gốc. Đã khôi phục trên PostgreSQL 17 local riêng, đối chiếu hash từng bảng V1/Auth và hash metadata cột, constraint, RLS, policy, function, trigger: tất cả khớp. Số hàng Auth user/identity/Admin/khảo sát/cài đặt lần lượt 1/1/1/36/1; 25 FK được validate. Bằng chứng chỉ có hash và số lượng trong `.local-k12/verification/`. Không upload archive lên GitHub/Vercel.
+4. Ba migration V2 đã chạy thử theo đúng thứ tự **chỉ trên bản restore local**. Có đủ năm bảng V2 bật RLS, 17 policy, cột username và hai function kiểm tra; toàn bộ hash dữ liệu V1/Auth vẫn nguyên. Cụm database thử đã dừng và xóa; archive thật vẫn được giữ.
+5. Xác nhận lại Production Vercel vẫn ở commit V1 `eac8d69` ngay trước thao tác; Preview V2 trả JSON ở cả hai Function. Production hiện thiếu `SUPABASE_URL` và `SUPABASE_SECRET_KEY`; giá trị server chỉ được nhập ở scope Production sau phê duyệt. Không gắn secret Production vào Preview.
 
 ## Thứ tự thao tác sau phê duyệt
 
@@ -27,10 +28,10 @@
 
 - Docker Desktop có CLI nhưng daemon/WSL laptop không dùng được. ZIP PostgreSQL 17.12 từ EDB chính thức đã được kiểm tra SHA256 và giải nén riêng các thư mục `bin`, `lib`, `share` vào `.local-k12/tools/` bị ignore. `pg_dump`, `pg_restore` và server portable chạy được trên máy; bài thử restore dữ liệu giả đã đạt (Auth/identity, survey, Admin, FK, RLS, policy, function).
 - Đường dẫn dự án chứa ký tự tiếng Việt mà PostgreSQL Windows không xử lý ổn định. Chạy lệnh với ổ ánh xạ ASCII rồi gỡ ánh xạ sau khi xong: `subst K: "D:\lớp học tình thương"`, `& K:\scripts\backup-k12.ps1`, `& K:\scripts\restore-k12-backup-local.ps1 -BackupFile K:\.local-k12\backups\<tên-archive>.dump`, `subst K: /D`. Chỉ chạy restore với archive thật sau khi backup đã xác minh; script tự tạo database local riêng và tắt server khi xong.
-- `.local-k12/` và tệp connection string chỉ cấp quyền cho tài khoản Windows Lenovo, Administrators và SYSTEM. Tệp kết nối vẫn rỗng lúc kiểm tra ngày 10/12.
+- `.local-k12/` và tệp connection string chỉ cấp quyền cho tài khoản Windows Lenovo, Administrators và SYSTEM. URI đã được kiểm tra đúng định dạng, đúng project K12 và kết nối PostgreSQL qua SSL ở chế độ chỉ đọc. Không in URI hoặc mật khẩu.
 
 ## Rủi ro đang mở
 
-- Chưa có backup/restore **Production** vì tệp connection string chưa được lưu nội dung. Công cụ PostgreSQL portable đã sẵn sàng; không qua cổng backup/restore dữ liệu thật thì không chạy migration.
+- Backup và restore dữ liệu thật đã qua cổng kiểm chứng. Vẫn cần chụp mốc số hàng mới và kiểm tra checksum archive ngay trước migration vì khảo sát có thể thay đổi sau bản sao lưu ngày 10/12.
 - Preview có Vercel Authentication và không có Supabase Preview riêng; POST end to end trên cloud chưa được thử. Supabase Local dùng Auth thật và dữ liệu giả bù một phần, nhưng không thay thế kiểm tra sau deploy.
 - Số hàng Production có thể thay đổi khi học sinh gửi khảo sát mới; mốc 10/12 phải được đo lại ngay trước migration và so với số liệu sau migration.

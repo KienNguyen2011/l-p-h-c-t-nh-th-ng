@@ -1,6 +1,6 @@
 # Báo cáo kiểm thử K12
 
-**09/12/2026.** Môi trường: nhánh feature; không ghi Production.
+**10/12/2026.** Môi trường: nhánh feature; Production chỉ được đọc và sao lưu, không chạy migration.
 
 | Kiểm tra | Kết quả |
 | --- | --- |
@@ -13,7 +13,9 @@
 | Production V1 chỉ đọc | Ngày 10/12: PostgreSQL 17.12; `admin_users=1`, `student_surveys=36`, `survey_settings=1`, `is_open=true`; Auth user/identity đều 1. Ba bảng có 2/16/4 cột và đều bật RLS; tên, vai trò, điều kiện của 5 policy và 1 trigger V1 khớp mã nguồn. Không đọc nội dung khảo sát. |
 | Supabase Auth/PostgREST thật | [Workflow #3](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48241816543) đạt: schema V1 + ba migration, GoTrue Auth, Function, hai học sinh giả, đổi/cấp lại mật khẩu, RLS và bảo toàn khảo sát. Workflow #1/#2 từng lỗi vì app_metadata đến sau INSERT; migration nonce đã khắc phục. |
 | Vercel Preview Function thật | Commit `4dfaee1` ở đúng Vercel project K12 đã trả JSON 405 cho GET ở cả hai Function. Lỗi import ESM 500 trước đó đã hết. POST chưa được kiểm thử trên Preview vì Vercel Authentication chặn request ngoài phiên đăng nhập và không có biến Supabase Preview. |
-| Backup/restore | [CI #21](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48369505035) đạt: Supabase Local dump/restore dữ liệu giả trên database riêng, hash dữ liệu, schema, FK, RLS, policy, function và trigger khớp. Archive giữ ownership/GRANT gốc; đích restore thử bỏ qua chúng. PostgreSQL 17 portable chính thức đã kiểm tra SHA256; restore archive giả trên laptop đạt với Auth/identity, Admin, survey, FK, RLS, policy, function. Guard từ chối database sai tên và giữ bảng cũ. Backup Production chưa chạy vì file connection string còn rỗng. |
+| Backup/restore Production K12 | Archive `k12-pre-v2-20261209T182134Z.dump`, 145817 byte, SHA256 `832F5C42BBC60B38E2DC03EEF6A0041510736AED0693A70BEB436751C60F7B79`, giữ ownership/GRANT. Restore trên PostgreSQL 17 local riêng đạt: Auth user/identity/Admin/khảo sát/cài đặt = 1/1/1/36/1, 25 FK validate. Hash từng bảng dữ liệu V1/Auth và hash cột, constraint, RLS, policy, function, trigger khớp nguồn. Không in hàng dữ liệu. |
+| Dry-run V2 trên bản restore thật | Ba migration `20261130000001`, `20261208000002`, `20261209000003` chạy thành công chỉ ở database local `k12_restore_check` trên `127.0.0.1`. Có năm bảng V2 bật RLS, 17 policy, username và function cần thiết. Hash dữ liệu năm bảng V1/Auth giữ nguyên; cụm local thử đã xóa. |
+| Backup/restore dữ liệu giả CI | [CI #21](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48369505035) đạt: Supabase Local dump/restore dữ liệu giả vào database riêng, hash dữ liệu và metadata khớp. Guard từ chối database sai tên và giữ bảng cũ. |
 | Học liệu A3 draft | 10 đáp án và 4 bài tập đạt kiểm tra điều kiện/giá trị biên độc lập; 10 câu q1–q10 đã nghỉ hưu do lộ đáp án trong Git công khai, chưa duyệt xuất bản |
 | Học liệu A1 draft | 8 câu trắc nghiệm và 3 bài tập/lời giải đạt script kiểm chứng độc lập; giữ local ngoài Git, chờ giáo viên duyệt |
 
