@@ -7,8 +7,15 @@ $projectRef = 'aefwauddlaywblmnthhg'
 if (-not (Test-Path -LiteralPath $ConnectionFile)) {
   throw 'Thiếu .local-k12/k12-db-url.txt. Chỉ lưu connection string K12 tại file local bị gitignore; không gửi qua chat.'
 }
-$raw = (Get-Content -LiteralPath $ConnectionFile -Raw).Trim()
-$uri = [Uri]$raw
+$raw = [string](Get-Content -LiteralPath $ConnectionFile -Raw)
+if ([string]::IsNullOrWhiteSpace($raw)) {
+  throw 'Tệp connection string K12 đang rỗng.'
+}
+$raw = $raw.Trim()
+$uri = $null
+if (-not [Uri]::TryCreate($raw, [UriKind]::Absolute, [ref]$uri)) {
+  throw 'Connection string PostgreSQL K12 không hợp lệ.'
+}
 $userInfo = [Uri]::UnescapeDataString($uri.UserInfo)
 $separator = $userInfo.IndexOf(':')
 if ($separator -lt 1 -or $uri.Scheme -notin @('postgresql', 'postgres') -or
@@ -40,11 +47,18 @@ try {
   $env:PGDATABASE = 'postgres'
   $env:PGSSLMODE = 'require'
 
-  if (Get-Command pg_dump -ErrorAction SilentlyContinue) {
-    & pg_dump --format=custom --no-owner --no-privileges `
+  $portableBin = Join-Path $PSScriptRoot '..\.local-k12\tools\pgsql\bin'
+  $dump = Get-Command pg_dump -ErrorAction SilentlyContinue
+  $restore = Get-Command pg_restore -ErrorAction SilentlyContinue
+  if (-not $dump -and (Test-Path -LiteralPath (Join-Path $portableBin 'pg_dump.exe'))) {
+    $dump = Join-Path $portableBin 'pg_dump.exe'
+    $restore = Join-Path $portableBin 'pg_restore.exe'
+  }
+  if ($dump -and $restore) {
+    & $dump --format=custom --no-owner --no-privileges `
       --schema=auth --schema=public --schema=app_private --file $outputFile
     if ($LASTEXITCODE -ne 0) { throw 'pg_dump thất bại.' }
-    & pg_restore --list $outputFile | Out-Null
+    & $restore --list $outputFile | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Không đọc được archive backup.' }
   } else {
     & docker info --format '{{.ServerVersion}}' | Out-Null

@@ -71,7 +71,23 @@ jobs:
           docker cp scripts/verify-k12-restore.sql "$container":/tmp/verify-k12-restore.sql
           original=$(docker exec "$container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atf /tmp/verify-k12-restore.sql)
           restored=$(docker exec "$container" psql -U postgres -d k12_restore_check -v ON_ERROR_STOP=1 -Atf /tmp/verify-k12-restore.sql)
-          test "$original" = "$restored"
+          mismatch=0
+          for key in rows columns constraints rls policies functions triggers; do
+            original_part=$(jq -c --arg key "$key" '.[$key]' <<< "$original")
+            restored_part=$(jq -c --arg key "$key" '.[$key]' <<< "$restored")
+            if test "$original_part" != "$restored_part"; then
+              echo "Restore mismatch: $key"
+              if test "$key" = rows; then
+                echo "Original row counts: $original_part"
+                echo "Restored row counts: $restored_part"
+              else
+                echo "Original entries: $(jq 'length' <<< "$original_part")"
+                echo "Restored entries: $(jq 'length' <<< "$restored_part")"
+              fi
+              mismatch=1
+            fi
+          done
+          test "$mismatch" -eq 0
           test "$(docker exec "$container" psql -U postgres -d k12_restore_check -Atc 'select count(*) from auth.users')" -ge 3
           test "$(docker exec "$container" psql -U postgres -d k12_restore_check -Atc 'select count(*) from public.student_profiles')" -ge 2
           echo "Synthetic Auth/data rows, columns, constraints, RLS, policies, functions and triggers match after restore."
