@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           container=supabase_db_k12-local
-          docker exec "$container" pg_dump -U postgres -d postgres -Fc --no-owner --no-privileges \
+          docker exec "$container" pg_dump -U postgres -d postgres -Fc \
             --schema=auth --schema=public --schema=app_private -f /tmp/k12-synthetic.backup
           docker exec "$container" createdb -U postgres -T template0 k12_restore_check
           # template0 already contains public; remove it only in this disposable restore database.

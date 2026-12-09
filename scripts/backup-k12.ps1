@@ -55,7 +55,7 @@ try {
     $restore = Join-Path $portableBin 'pg_restore.exe'
   }
   if ($dump -and $restore) {
-    & $dump --format=custom --no-owner --no-privileges `
+    & $dump --format=custom `
       --schema=auth --schema=public --schema=app_private --file $outputFile
     if ($LASTEXITCODE -ne 0) { throw 'pg_dump thất bại.' }
     & $restore --list $outputFile | Out-Null
@@ -68,7 +68,7 @@ try {
     $pgVars = @('--env', 'PGHOST', '--env', 'PGPORT', '--env', 'PGUSER',
       '--env', 'PGPASSWORD', '--env', 'PGDATABASE', '--env', 'PGSSLMODE')
     & docker run --rm @pgVars --volume $mount $postgresImage pg_dump `
-      --format=custom --no-owner --no-privileges `
+      --format=custom `
       --schema=auth --schema=public --schema=app_private --file "/backup/$fileName"
     if ($LASTEXITCODE -ne 0) { throw 'pg_dump trong Docker thất bại.' }
     & docker run --rm --volume $mount $postgresImage pg_restore --list "/backup/$fileName" | Out-Null
