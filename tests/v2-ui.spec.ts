@@ -29,9 +29,11 @@ function authSession(userId: string, email: string) {
   return { user, session: { access_token: `${header}.${payload}.signature`, refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600, user } }
 }
 
-async function mockStudent(page: Page, initialState: 'active' | 'change_password' = 'active') {
+async function mockStudent(page: Page, initialState: 'active' | 'change_password' = 'active', learning = false) {
   const { user, session } = authSession(studentId, technicalEmail)
   let state: 'active' | 'change_password' | 'blocked' = initialState
+  let quizSubmitted = false
+  let submittedAnswers: Record<string, number> | null = null
   const tokenBodies: Record<string, unknown>[] = []
   await page.route('**/mock-supabase/**', (route) => {
     const request = route.request()
@@ -50,10 +52,63 @@ async function mockStudent(page: Page, initialState: 'active' | 'change_password
     if (key === 'GET /mock-supabase/rest/v1/topic_progress') return data([], { 'content-range': '*/0' })
     if (key === 'GET /mock-supabase/rest/v1/teacher_notes') return data([{ id: 'public-note', profile_id: profileId, content: 'Anh thấy em tiến bộ rồi!', visibility: 'student', created_at: now, updated_at: now }], { 'content-range': '0-0/1' })
     if (key === 'GET /mock-supabase/rest/v1/student_surveys') return data(survey)
+    if (learning) {
+      const topic = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', code: 'A1', title: 'Phương trình', summary: 'Luyện phương trình.', prerequisites: [], sort_order: 1 }
+      const lesson = { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', topic_id: topic.id, title: 'Phương trình cơ bản', summary: 'Bài đầu tiên', body: '## Cách làm\nGiải $3x=6$ bằng cách chia hai vế cho 3.', estimated_minutes: 10, sort_order: 1 }
+      const card = { id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', lesson_id: lesson.id, front: 'Nghiệm của $3x=6$?', back: '$x=2$, vì chia hai vế cho 3.', sort_order: 1 }
+      const question = { id: '99999999-9999-4999-8999-999999999999', topic_id: topic.id, stem: 'Giải $3x=6$', options: ['$x=1$', '$x=2$', '$x=3$', '$x=4$'], difficulty: 'CB' }
+      const quiz = { id: '88888888-8888-4888-8888-888888888888', topic_id: topic.id, title: 'Luyện nhanh A1', recommended_minutes: 10 }
+      if (key === 'GET /mock-supabase/rest/v1/learning_topics') return data([topic])
+      if (key === 'GET /mock-supabase/rest/v1/learning_lessons') return data([lesson])
+      if (key === 'GET /mock-supabase/rest/v1/learning_flashcards') return data([card])
+      if (key === 'GET /mock-supabase/rest/v1/learning_quizzes') return data([quiz])
+      if (key === 'GET /mock-supabase/rest/v1/learning_assignments') return data([])
+      if (key === 'GET /mock-supabase/rest/v1/learning_attempts') return data([])
+      if (key === 'GET /mock-supabase/rest/v1/student_mistakes') return data([])
+      if (key === 'GET /mock-supabase/rest/v1/flashcard_reviews') return data([])
+      if (key === 'GET /mock-supabase/rest/v1/learning_quiz_items') return data([{ question_id: question.id, position: 1 }])
+      if (key === 'GET /mock-supabase/rest/v1/learning_questions') return data([question])
+      if (key === 'POST /mock-supabase/rest/v1/rpc/start_learning_quiz') return data('77777777-7777-4777-8777-777777777777')
+      if (key === 'POST /mock-supabase/rest/v1/rpc/submit_learning_quiz') {
+        submittedAnswers = (request.postDataJSON() as { p_answers: Record<string, number> }).p_answers
+        quizSubmitted = true
+        return data({ score: 0, correct: 0, total: 1, alreadySubmitted: false })
+      }
+      if (key === 'POST /mock-supabase/rest/v1/rpc/learning_quiz_review') {
+        if (!quizSubmitted) return route.fulfill({ status: 403, contentType: 'application/json', body: '{}' })
+        return data([{ question_id: question.id, stem: question.stem, options: question.options,
+          selected_index: 0, correct_index: 1, explanation: 'Chia cả hai vế cho 3, được x = 2.', is_correct: false }])
+      }
+      if (key === 'POST /mock-supabase/rest/v1/rpc/review_flashcard') return data('2026-12-12T00:00:00Z')
+    }
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
   })
-  return { tokenBodies, suspend() { state = 'blocked' } }
+  return { tokenBodies, get submittedAnswers() { return submittedAnswers }, suspend() { state = 'blocked' } }
 }
+
+test('học sinh học bài, xem flashcard và chỉ thấy lời giải sau khi nộp', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  const mock = await mockStudent(page, 'active', true)
+  await page.goto('/student/login')
+  await page.getByLabel('Tên đăng nhập').fill('hat_de')
+  await page.getByLabel('Mật khẩu').fill('only-a-mock-password')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await page.getByRole('link', { name: 'Học tập', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Phương trình cơ bản' })).toBeVisible()
+  await expect(page.locator('.katex').first()).toBeVisible()
+  await page.getByRole('tab', { name: 'Flashcard' }).click()
+  await page.getByRole('button', { name: /Nghiệm của/ }).click()
+  await expect(page.getByText('MẶT SAU · LỜI GIẢI')).toBeVisible()
+  await page.getByRole('tab', { name: 'Luyện tập' }).click()
+  await page.getByRole('button', { name: /Luyện nhanh A1/ }).click()
+  await expect(page.getByText('Chia cả hai vế cho 3, được x = 2.')).toHaveCount(0)
+  await page.getByRole('radio').first().check()
+  await page.getByRole('button', { name: 'Nộp bài và xem lời giải' }).click()
+  await expect(page.getByText('Em đạt 0/10')).toBeVisible()
+  await expect(page.getByText('Chia cả hai vế cho 3, được x = 2.')).toBeVisible()
+  expect(mock.submittedAnswers).toEqual({ '99999999-9999-4999-8999-999999999999': 0 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
 
 test('học sinh đăng nhập bằng username, xem dữ liệu riêng và bị chặn khi tạm khóa', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })

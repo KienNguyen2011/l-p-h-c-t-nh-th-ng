@@ -1,0 +1,33 @@
+.learning-tabs, .learning-topic-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 15px 0; }
+.learning-tabs button, .learning-topic-picker button { border: 1px solid #dddaf4; background: #fff; color: #565878; padding: 10px 14px; border-radius: 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.learning-tabs button[aria-selected="true"], .learning-topic-picker button[aria-pressed="true"] { background: #6761ce; border-color: #6761ce; color: #fff; }
+.learning-topic-picker button strong { margin-right: 5px; }
+.learning-item-list { padding: 0; margin: 12px 0 0; list-style: none; display: grid; gap: 8px; }
+.learning-item-list li button { display: block; width: 100%; text-align: left; background: #faf9ff; border: 1px solid #e9e7f5; color: #373958; border-radius: 12px; padding: 13px 15px; font: inherit; font-weight: 700; cursor: pointer; }
+.learning-item-list li button[aria-current="true"] { border-color: #7970df; background: #f0eeff; }
+.learning-item-list li button:disabled { opacity: .6; cursor: progress; }
+.learning-item-list small { display: block; color: #7c8098; font-size: 12px; font-weight: 500; margin-top: 4px; }
+.student-lesson-body { line-height: 1.7; color: #414463; overflow-wrap: anywhere; }
+.student-lesson-body h3, .student-lesson-body h4 { color: #343658; margin: 23px 0 6px; }
+.student-lesson-body p { white-space: pre-wrap; }
+.k12-math-block { display: block; max-width: 100%; overflow-x: auto; margin: 12px 0; }
+.k12-math-inline { max-width: 100%; }
+.k12-math-error { color: #ae3d5e; font-weight: 700; }
+.learning-primary, .learning-back { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 11px; padding: 11px 15px; background: #6660cc; color: white; font: inherit; font-weight: 700; cursor: pointer; margin: 10px 0; }
+.learning-primary:disabled { opacity: .6; cursor: progress; }
+.learning-back { background: transparent; color: #615fc0; padding-left: 0; }
+.learning-card { display: grid; gap: 22px; width: 100%; min-height: 210px; padding: 24px; text-align: center; place-content: center; border: 1px solid #dedaf4; border-radius: 18px; color: #373960; background: linear-gradient(145deg, #f7f4ff, #edf4ff); font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.learning-card span { color: #7770cf; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.learning-card strong { font-size: 19px; line-height: 1.5; }
+.learning-card small { color: #7c8098; }
+.learning-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.learning-card-actions button { background: white; color: #5e58bd; border: 1px solid #dcd9f5; border-radius: 10px; padding: 9px 12px; font: inherit; cursor: pointer; }
+.learning-question { border: 1px solid #e8e7f3; border-radius: 16px; padding: 16px; margin: 16px 0; min-width: 0; }
+.learning-question legend, .learning-question h3 { color: #4a477f; font-size: 15px; font-weight: 800; }
+.learning-question label { display: flex; align-items: start; gap: 10px; padding: 10px; border-radius: 10px; cursor: pointer; }
+.learning-question label:has(input:checked) { background: #f0eeff; }
+.learning-question input { accent-color: #6962d4; margin-top: 4px; }
+.learning-question-result { background: #fbfaff; }
+.learning-explanation { border-left: 3px solid #7770db; padding: 8px 12px; margin-top: 12px; line-height: 1.6; white-space: pre-wrap; }
+.learning-score { display: flex; align-items: center; gap: 9px; padding: 15px; border-radius: 13px; background: #ecf8f2; color: #277053; font-weight: 800; }
+@media (max-width: 700px) { .learning-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .learning-tabs button { padding: 10px 7px; } .learning-topic-picker { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 5px; } .learning-topic-picker button { white-space: nowrap; } .learning-question { padding: 12px; } }

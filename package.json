@@ -11,6 +11,7 @@
     "test:db": "node tests/schema.mjs",
     "test:v2-db": "node tests/v2-schema.mjs",
     "test:username-db": "node tests/v2-username-schema.mjs",
+    "test:v3-db": "node tests/v3-schema.mjs",
     "test:v2-api": "tsx --test tests/v2-api.test.ts tests/v2-progress.test.ts",
     "test:live-api": "node tests/live-api.mjs",
     "test:live-student": "node tests/live-student.mjs",
@@ -19,6 +20,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
     "framer-motion": "^12.0.0",
+    "katex": "^0.19.1",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -29,6 +31,7 @@
     "@eslint/js": "^9.0.0",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.0.0",
+    "@types/katex": "^0.16.8",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
