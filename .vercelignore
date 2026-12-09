@@ -1,0 +1,7 @@
+learning-resources/
+content/drafts/
+.local-k12/
+.env*
+!.env.example
+test-results/
+playwright-report/
