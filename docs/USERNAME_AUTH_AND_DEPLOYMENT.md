@@ -1,6 +1,13 @@
 # K12 V2: tài khoản học sinh bằng username
 
-**Cập nhật:** 09/12/2026. **Trạng thái:** mã nguồn trên nhánh `feature/student-management-v2`; chưa chạy migration hoặc deploy Production.
+**Cập nhật:** 10/12/2026. **Trạng thái:** mã nguồn trên nhánh `feature/student-management-v2`; chưa chạy migration hoặc deploy Production.
+
+## Xác minh môi trường thực ngày 09/12
+
+- Supabase Dashboard xác nhận project `aefwauddlaywblmnthhg` là **lớp học tình thương**, nhánh `main PRODUCTION`, gói Free. Schema `public` hiện chỉ có `admin_users` (2 cột, ước tính 1 hàng), `student_surveys` (16 cột, ước tính 36 hàng) và `survey_settings` (4 cột, ước tính 1 hàng). Trang migration hiển thị **Run your first migration**; V2 chưa có trong Production. Cần đếm số hàng chính xác bằng SQL trước và sau migration.
+- Vercel project `lophoctadao/l-p-h-c-t-nh-th-ng-dufb` trên Hobby đang phục vụ Production V1 từ `main` commit `eac8d69`. Project có `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` chỉ ở Production; chưa thấy `SUPABASE_URL`, `SUPABASE_SECRET_KEY` cho Function và chưa thấy biến Preview. Không mở giá trị secret.
+- Preview V2 commit `4dfaee1` đã chạy được `/api/student-accounts` và `/api/student-password`: GET trả JSON `{"code":"method_not_allowed"}`. Preview trước đó trả `500 FUNCTION_INVOCATION_FAILED` do import ESM thiếu đuôi `.js`; bản vá đã xử lý. Preview có Vercel Authentication nên POST từ Terminal không có phiên trả 401 ở lớp bảo vệ; chưa kiểm thử POST trong runtime Vercel.
+- Supabase Free không cung cấp backup tự động trong Dashboard. Docker CLI/Desktop có nhưng engine laptop không phản hồi. Đã tải PostgreSQL 17 portable từ EDB chính thức, kiểm tra SHA256, và chạy được `pg_dump`, `pg_restore`, server local; restore thử dữ liệu giả đạt. `scripts/backup-k12.ps1` chuẩn bị custom archive của `auth`, `public`, `app_private` nếu tồn tại vào `.local-k12/backups/`, chỉ chấp nhận đúng database K12 và không in connection string. Đây là phần K12 dùng, không bao gồm các dịch vụ Supabase quản lý như Realtime/Storage. `.local-k12/` đã giới hạn ACL và bị Git/Vercel ignore. Tệp URL hiện rỗng; sau khi lưu đúng URL cần backup rồi khôi phục bằng `scripts/restore-k12-backup-local.ps1` trên database riêng trước khi phê duyệt Production.
 
 ## Luồng tài khoản
 
@@ -14,7 +21,7 @@ Username chỉ dùng chữ thường ASCII, chữ số hoặc `_`, dài 3–24 k
 
 ## Migration và tương thích
 
-Production K12 hiện có schema khảo sát V1. Trình tự dự kiến: `supabase/schema.sql` nếu chưa có V1, `20261130000001_student_management_v2.sql`, `20261208000002_student_username_auth.sql`, rồi `20261209000003_student_link_nonce.sql`. Migration mới là bổ sung, không viết lại file V2 cũ, không xóa khảo sát, Admin hay dữ liệu học tập. Nó thêm username, cờ đổi mật khẩu, dấu thời gian phiên và nonce liên kết; vô hiệu hóa RPC/trigger lời mời bằng email của V2 cũ. Frontend V1 Production không dùng các bảng/hàm V2 nên có thể tiếp tục phục vụ khảo sát trong khi migration V2 được áp dụng, nhưng **chỉ sau phê duyệt và sao lưu**.
+Production K12 hiện có ba bảng khảo sát V1, nên không chạy lại `supabase/schema.sql` một cách mù quáng. Trình tự V2: `20261130000001_student_management_v2.sql`, `20261208000002_student_username_auth.sql`, rồi `20261209000003_student_link_nonce.sql`. Migration mới là bổ sung, không viết lại file V2 cũ, không xóa khảo sát, Admin hay dữ liệu học tập. Nó thêm username, cờ đổi mật khẩu, dấu thời gian phiên và nonce liên kết; vô hiệu hóa RPC/trigger lời mời bằng email của V2 cũ. Frontend V1 Production không dùng các bảng/hàm V2 nên có thể tiếp tục phục vụ khảo sát trong khi migration V2 được áp dụng, nhưng **chỉ sau phê duyệt và sao lưu**.
 
 RLS chặn hồ sơ chưa active, bắt buộc đổi mật khẩu, thao tác đổi/cấp lại đang diễn ra, phiên không còn trong `auth.sessions` và phiên tạo trước `session_valid_after`. Supabase sign out toàn cục thu hồi refresh token; JWT cũ có thể còn hạn nhưng không được đọc dữ liệu được bảo vệ qua RLS. Hành vi này đã được kiểm tra bằng Supabase Local trong workflow #3.
 
@@ -32,4 +39,4 @@ Không cấu hình `SUPABASE_SECRET_KEY` Production trong Vercel Preview để k
 4. Triển khai frontend/Functions Production **sau phê duyệt deploy riêng**. Cấu hình `SUPABASE_URL`, `SUPABASE_SECRET_KEY` ở Function Production; `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` ở frontend. Giữ signup công khai tắt. Dùng Admin và hai tài khoản học sinh **giả** được chủ dự án cho phép để smoke test rồi xóa/thu hồi theo quy trình đã ghi; kiểm tra dữ liệu khảo sát cũ và route `/api/*`.
 5. Nếu Function/UI lỗi, rollback Vercel về commit V1 trước đó. Giữ các bảng/cột V2 bổ sung và tạm ngừng tạo tài khoản; **không xóa bảng hoặc đảo migration bằng lệnh DROP** khi chưa có backup và bản kiểm tra khôi phục. Nếu migration gây lỗi khảo sát, tạm dừng deploy và khôi phục từ backup theo kế hoạch đã thử, phối hợp với chủ dự án. K11 không nằm trong bất kỳ bước nào.
 
-Rủi ro còn lại trước Production: `vercel dev` và Function Preview chưa chạy end to end; chưa có bằng chứng backup/restore Production; giới hạn tần suất đăng nhập của K12 chưa được đối chiếu trên Dashboard. Các cổng này phải được xác nhận hoặc được chủ dự án chấp nhận rủi ro trước khi triển khai.
+Rủi ro còn lại trước Production: Preview không có cấu hình Supabase tách biệt và POST bị Vercel Authentication chặn khi gọi ngoài trình duyệt đăng nhập; chưa có bằng chứng backup/restore **dữ liệu Production**; chưa đối chiếu chi tiết cột, policy và row count V1 bằng truy vấn SQL; giới hạn tần suất đăng nhập chưa đối chiếu. Không cấu hình secret Production cho Preview để bỏ qua các cổng này.
