@@ -60,7 +60,8 @@ jobs:
         run: |
           set -euo pipefail
           container=supabase_db_k12-local
-          docker exec "$container" pg_dump -U postgres -d postgres -Fc --no-owner --no-privileges -f /tmp/k12-synthetic.backup
+          docker exec "$container" pg_dump -U postgres -d postgres -Fc --no-owner --no-privileges \
+            --schema=auth --schema=public --schema=app_private -f /tmp/k12-synthetic.backup
           docker exec "$container" createdb -U postgres -T template0 k12_restore_check
           docker exec "$container" pg_restore -U postgres -d k12_restore_check --no-owner --no-privileges --exit-on-error /tmp/k12-synthetic.backup
           query='select (select count(*) from auth.users), (select count(*) from public.student_surveys), (select count(*) from public.student_profiles), (select count(*) from public.survey_settings)'

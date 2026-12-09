@@ -41,7 +41,8 @@ try {
   $env:PGSSLMODE = 'require'
 
   if (Get-Command pg_dump -ErrorAction SilentlyContinue) {
-    & pg_dump --format=custom --no-owner --no-privileges --file $outputFile
+    & pg_dump --format=custom --no-owner --no-privileges `
+      --schema=auth --schema=public --schema=app_private --file $outputFile
     if ($LASTEXITCODE -ne 0) { throw 'pg_dump thất bại.' }
     & pg_restore --list $outputFile | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Không đọc được archive backup.' }
@@ -53,7 +54,8 @@ try {
     $pgVars = @('--env', 'PGHOST', '--env', 'PGPORT', '--env', 'PGUSER',
       '--env', 'PGPASSWORD', '--env', 'PGDATABASE', '--env', 'PGSSLMODE')
     & docker run --rm @pgVars --volume $mount $postgresImage pg_dump `
-      --format=custom --no-owner --no-privileges --file "/backup/$fileName"
+      --format=custom --no-owner --no-privileges `
+      --schema=auth --schema=public --schema=app_private --file "/backup/$fileName"
     if ($LASTEXITCODE -ne 0) { throw 'pg_dump trong Docker thất bại.' }
     & docker run --rm --volume $mount $postgresImage pg_restore --list "/backup/$fileName" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Không đọc được archive backup.' }
