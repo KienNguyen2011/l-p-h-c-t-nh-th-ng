@@ -29,7 +29,7 @@ function authSession(userId: string, email: string) {
   return { user, session: { access_token: `${header}.${payload}.signature`, refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600, user } }
 }
 
-async function mockStudent(page: Page, initialState: 'active' | 'change_password' = 'active', learning = false) {
+async function mockStudent(page: Page, initialState: 'active' | 'change_password' = 'active', learning = false, practice = false) {
   const { user, session } = authSession(studentId, technicalEmail)
   let state: 'active' | 'change_password' | 'blocked' = initialState
   let quizSubmitted = false
@@ -53,6 +53,16 @@ async function mockStudent(page: Page, initialState: 'active' | 'change_password
     if (key === 'GET /mock-supabase/rest/v1/topic_progress') return data([], { 'content-range': '*/0' })
     if (key === 'GET /mock-supabase/rest/v1/teacher_notes') return data([{ id: 'public-note', profile_id: profileId, content: 'Anh thấy em tiến bộ rồi!', visibility: 'student', created_at: now, updated_at: now }], { 'content-range': '0-0/1' })
     if (key === 'GET /mock-supabase/rest/v1/student_surveys') return data(survey)
+    if (!learning && key === 'GET /mock-supabase/rest/v1/learning_attempts') return data(practice ? [{
+      id: 'practice-attempt', profile_id: profileId, status: 'submitted', score: 7.5,
+      correct_count: 3, total_count: 4, submitted_at: now,
+    }] : [])
+    if (!learning && key === 'GET /mock-supabase/rest/v1/learning_exercise_submissions') return data(practice ? [{
+      id: 'practice-exercise', profile_id: profileId, score: 8,
+    }] : [])
+    if (!learning && key === 'GET /mock-supabase/rest/v1/student_mistakes') return data(practice ? [{
+      question_id: 'practice-mistake', profile_id: profileId, improved_at: null,
+    }] : [])
     if (learning) {
       const topic = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', code: 'A1', title: 'Phương trình', summary: 'Luyện phương trình.', prerequisites: [], sort_order: 1 }
       const lesson = { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', topic_id: topic.id, title: 'Phương trình cơ bản', summary: 'Bài đầu tiên', body: '## Cách làm\nGiải $3x=6$ bằng cách chia hai vế cho 3.', estimated_minutes: 10, sort_order: 1 }
@@ -143,7 +153,7 @@ test('học sinh đăng nhập bằng username, xem dữ liệu riêng và bị 
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(page.getByRole('heading', { name: /Chào Hạt Dẻ/ })).toBeVisible()
   expect(mock.tokenBodies[0].email).toBe(technicalEmail)
-  await expect(page.getByText('Chưa có dữ liệu học tập thực tế.')).toBeVisible()
+  await expect(page.getByText('Chưa có buổi học được anh ghi nhận. Điểm tự đánh giá trong khảo sát không được tính thành tiến độ.')).toBeVisible()
   await expect(page.getByText('Anh thấy em tiến bộ rồi!')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.getByRole('link', { name: 'Cá nhân' }).click()
@@ -152,6 +162,19 @@ test('học sinh đăng nhập bằng username, xem dữ liệu riêng và bị 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Chưa vào được góc học tập' })).toBeVisible()
   await expect(page.getByText('Muốn học cùng anh.')).toHaveCount(0)
+})
+
+test('tiến độ tách kết quả bài đã nộp khỏi thời gian học do giáo viên ghi', async ({ page }) => {
+  await mockStudent(page, 'active', false, true)
+  await page.goto('/student/login')
+  await page.getByLabel('Tên đăng nhập').fill('hat_de')
+  await page.getByLabel('Mật khẩu').fill('only-a-mock-password')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await page.getByRole('link', { name: 'Tiến độ', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Bài đã làm trên website' })).toBeVisible()
+  await expect(page.getByText('3/4')).toBeVisible()
+  await expect(page.getByText('7.5/10')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Chưa có buổi học được ghi nhận' })).toBeVisible()
 })
 
 test('Admin duyệt khảo sát, tạo tài khoản một lần và giữ khảo sát gốc', async ({ page }) => {

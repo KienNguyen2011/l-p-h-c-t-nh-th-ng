@@ -18,6 +18,8 @@ Bài luyện cho phép bỏ qua câu. Hàm `start_learning_quiz` tạo hoặc ti
 
 Bài tập tự luận cho học sinh viết bước giải, nộp qua `submit_learning_exercise` với mã idempotency. Sau khi nộp, em xem lời giải tham khảo; điểm và nhận xét xuất hiện khi giáo viên chấm. Bản nháp, khóa lời giải và bài nộp của học sinh khác không đọc được qua Data API.
 
+Trang chủ và trang **Tiến độ** hiển thị kết quả bài đã nộp của chính học sinh: số bài trắc nghiệm, số câu đúng/tổng câu (gồm cả câu bỏ qua), điểm gần nhất, số bài tự luận đã nộp/đã chấm và số câu sai chưa cải thiện. Nhật ký thời gian do giáo viên ghi được trình bày riêng; không cộng thời gian mở trang hoặc điểm tự đánh giá khảo sát vào kết quả luyện tập.
+
 ## Giới hạn và cổng tiếp theo
 
 - Đã triển khai trắc nghiệm bốn đáp án và bài tập tự luận/chấm tay. Câu đúng/sai, trả lời ngắn, đánh giá đầu vào và giao bài tự động theo quy tắc vẫn chưa có.
