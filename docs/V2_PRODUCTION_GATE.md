@@ -4,8 +4,8 @@
 
 ## Bằng chứng cần đủ trước một lần xin duyệt
 
-1. [Workflow Supabase Local #19](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48368612868) của commit `5d79d27` đã xanh: build, lint, migration V1 rồi V2 theo thứ tự, Auth thật, RLS A/B, khảo sát V1, dump và restore dữ liệu giả vào database riêng, đối chiếu hash dữ liệu và metadata. Khi chốt HEAD mới cần workflow của chính HEAD đó xanh lại.
-2. Ghi lại số hàng thực của `admin_users`, `student_surveys`, `survey_settings` và trạng thái `survey_settings.is_open` bằng `scripts/verify-k12-v1-readonly.sql`. Đối chiếu tên/cột/policy/trigger với `supabase/schema.sql`. Không xuất nội dung khảo sát của học sinh.
+1. [Workflow Supabase Local #21](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48369505035) của commit `83a4d61` đã xanh: build, lint, migration V1 rồi V2 theo thứ tự, Auth thật, RLS A/B, khảo sát V1, dump và restore dữ liệu giả vào database riêng, đối chiếu hash dữ liệu và metadata. Khi chốt HEAD mới cần workflow của chính HEAD đó xanh lại.
+2. Mốc truy vấn chỉ đọc ngày 10/12: PostgreSQL 17.12, `admin_users=1`, `student_surveys=36`, `survey_settings=1`, `is_open=true`, Auth user/identity đều 1; 2/16/4 cột, 5 policy, 1 trigger V1 khớp `supabase/schema.sql`. Chạy lại `scripts/verify-k12-v1-readonly.sql` ngay trước và sau migration để bắt thay đổi. Không xuất nội dung khảo sát của học sinh.
 3. Chạy `scripts/backup-k12.ps1` bằng connection string K12 trong `.local-k12/k12-db-url.txt` đã bị Git/Vercel ignore và giới hạn ACL NTFS. Archive giữ cả ownership/GRANT gốc của `auth`, `public` và `app_private` nếu đã tồn tại; khi khôi phục thử trên database local riêng, `scripts/restore-k12-backup-local.ps1` bỏ qua ownership/GRANT chỉ ở đích thử nghiệm. Xác nhận SHA256, đối chiếu số hàng nguồn/đích, Auth, FK, RLS, policy, function; việc đăng nhập Admin trên GoTrue chỉ có thể thử sau khi triển khai được môi trường Auth phù hợp. Không upload archive lên GitHub/Vercel.
 4. Xác nhận Production Vercel vẫn ở commit V1 `eac8d69`; Preview V2 trả JSON ở cả hai Function. Production hiện thiếu `SUPABASE_URL` và `SUPABASE_SECRET_KEY`; giá trị server sẽ chỉ được nhập ở scope Production sau phê duyệt. Không gắn secret Production vào Preview.
 
@@ -33,4 +33,4 @@
 
 - Chưa có backup/restore **Production** vì tệp connection string chưa được lưu nội dung. Công cụ PostgreSQL portable đã sẵn sàng; không qua cổng backup/restore dữ liệu thật thì không chạy migration.
 - Preview có Vercel Authentication và không có Supabase Preview riêng; POST end to end trên cloud chưa được thử. Supabase Local dùng Auth thật và dữ liệu giả bù một phần, nhưng không thay thế kiểm tra sau deploy.
-- Chưa chạy truy vấn metadata/row count chính xác trên Production; số hàng Dashboard là ước tính.
+- Số hàng Production có thể thay đổi khi học sinh gửi khảo sát mới; mốc 10/12 phải được đo lại ngay trước migration và so với số liệu sau migration.

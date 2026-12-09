@@ -10,9 +10,10 @@
 - Đã soạn gói A3 nguyên bản gồm bài giảng, 6 flashcard, 10 câu hỏi, 4 bài tập/lời giải và lộ trình 10/15/20 phút; kiểm chứng độc lập bằng script. Vì đáp án của commit ddb6a90 đã hiện trong Git công khai, các câu q1–q10 chỉ còn là bản mẫu, không dùng làm bài giao thật. Bản nháp có đáp án được giữ local ngoài Git.
 - Đã soạn thêm gói A1 nguyên bản về lập phương trình: 1 bài giảng, 6 flashcard, 8 câu trắc nghiệm, 3 bài tập có lời giải và lộ trình 10/15/20 phút. Kiểm tra toán học độc lập đã đạt; nội dung vẫn là draft local, chờ giáo viên duyệt.
 - Thêm workflow Supabase Local trên GitHub Actions với dữ liệu giả để bù việc Docker daemon laptop chưa hoạt động.
-- [Workflow #19](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48368612868) trên commit `5d79d27` đã đạt toàn bộ: build/lint, migration, Auth/Function/RLS thật, dump và restore vào database giả riêng, rồi đối chiếu hash dữ liệu, cột, FK, RLS, policy, function và trigger.
+- [Workflow #21](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48369505035) trên commit `83a4d61` đã đạt toàn bộ: build/lint, migration, Auth/Function/RLS thật, dump và restore vào database giả riêng, rồi đối chiếu hash dữ liệu, cột, FK, RLS, policy, function và trigger. Archive giữ ownership/GRANT gốc; chỉ bỏ qua chúng ở đích restore thử.
 - Sửa import ESM của Function V2 sau khi thấy lỗi 500 trong log Vercel. Preview commit `4dfaee1` đã trả JSON 405 ở cả hai route API. Thêm `.vercelignore` để CLI không upload PDF, bản nháp, file môi trường hoặc dữ liệu local.
 - Sửa runner Playwright trên Windows: 12/12 bài UI đạt với exit code 0; trường hợp lỗi đã trả exit code 1. Thêm kiểm thử dump/restore dữ liệu giả vào database riêng trên GitHub Actions và script backup Production chỉ đọc, chưa chạy.
+- Truy vấn chỉ đọc Production K12 ngày 10/12 xác nhận PostgreSQL 17.12, `admin_users=1`, `student_surveys=36`, `survey_settings=1` và khảo sát đang mở; `auth.users=1`, `auth.identities=1`. Cột, 5 RLS policy và trigger V1 khớp `supabase/schema.sql`.
 
 ## Còn cần xác nhận
 
