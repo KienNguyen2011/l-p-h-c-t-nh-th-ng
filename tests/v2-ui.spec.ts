@@ -33,6 +33,7 @@ async function mockStudent(page: Page, initialState: 'active' | 'change_password
   const { user, session } = authSession(studentId, technicalEmail)
   let state: 'active' | 'change_password' | 'blocked' = initialState
   let quizSubmitted = false
+  let exerciseSubmitted = false
   let submittedAnswers: Record<string, number> | null = null
   const tokenBodies: Record<string, unknown>[] = []
   await page.route('**/mock-supabase/**', (route) => {
@@ -56,11 +57,18 @@ async function mockStudent(page: Page, initialState: 'active' | 'change_password
       const topic = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', code: 'A1', title: 'Phương trình', summary: 'Luyện phương trình.', prerequisites: [], sort_order: 1 }
       const lesson = { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', topic_id: topic.id, title: 'Phương trình cơ bản', summary: 'Bài đầu tiên', body: '## Cách làm\nGiải $3x=6$ bằng cách chia hai vế cho 3.', estimated_minutes: 10, sort_order: 1 }
       const card = { id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', lesson_id: lesson.id, front: 'Nghiệm của $3x=6$?', back: '$x=2$, vì chia hai vế cho 3.', sort_order: 1 }
+      const exercise = { id: '66666666-6666-4666-8666-666666666666', lesson_id: lesson.id, title: 'Tự luận ngắn', problem: 'Tìm x biết $5x-4=11$. Trình bày từng bước.', difficulty: 'TH' }
       const question = { id: '99999999-9999-4999-8999-999999999999', topic_id: topic.id, stem: 'Giải $3x=6$', options: ['$x=1$', '$x=2$', '$x=3$', '$x=4$'], difficulty: 'CB' }
       const quiz = { id: '88888888-8888-4888-8888-888888888888', topic_id: topic.id, title: 'Luyện nhanh A1', recommended_minutes: 10 }
       if (key === 'GET /mock-supabase/rest/v1/learning_topics') return data([topic])
       if (key === 'GET /mock-supabase/rest/v1/learning_lessons') return data([lesson])
       if (key === 'GET /mock-supabase/rest/v1/learning_flashcards') return data([card])
+      if (key === 'GET /mock-supabase/rest/v1/learning_exercises') return data([exercise])
+      if (key === 'GET /mock-supabase/rest/v1/learning_exercise_submissions') return data(exerciseSubmitted ? [{
+        id: '55555555-5555-4555-8555-555555555555', profile_id: profileId,
+        exercise_id: exercise.id, answer_text: '5x=15 nên x=3.', submitted_at: now,
+        score: null, teacher_feedback: null,
+      }] : [])
       if (key === 'GET /mock-supabase/rest/v1/learning_quizzes') return data([quiz])
       if (key === 'GET /mock-supabase/rest/v1/learning_assignments') return data([])
       if (key === 'GET /mock-supabase/rest/v1/learning_attempts') return data([])
@@ -80,13 +88,23 @@ async function mockStudent(page: Page, initialState: 'active' | 'change_password
           selected_index: 0, correct_index: 1, explanation: 'Chia cả hai vế cho 3, được x = 2.', is_correct: false }])
       }
       if (key === 'POST /mock-supabase/rest/v1/rpc/review_flashcard') return data('2026-12-12T00:00:00Z')
+      if (key === 'POST /mock-supabase/rest/v1/rpc/submit_learning_exercise') {
+        exerciseSubmitted = true
+        return data('55555555-5555-4555-8555-555555555555')
+      }
+      if (key === 'POST /mock-supabase/rest/v1/rpc/learning_exercise_review') {
+        if (!exerciseSubmitted) return route.fulfill({ status: 403, contentType: 'application/json', body: '{}' })
+        return data([{ problem: exercise.problem, answer_text: '5x=15 nên x=3.',
+          solution: 'Cộng 4 hai vế rồi chia 5, được x = 3.', score: null,
+          teacher_feedback: null, submitted_at: now }])
+      }
     }
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
   })
   return { tokenBodies, get submittedAnswers() { return submittedAnswers }, suspend() { state = 'blocked' } }
 }
 
-test('học sinh học bài, xem flashcard và chỉ thấy lời giải sau khi nộp', async ({ page }) => {
+test('học sinh học bài, làm bài tập và chỉ thấy lời giải sau khi nộp', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   const mock = await mockStudent(page, 'active', true)
   await page.goto('/student/login')
@@ -99,7 +117,12 @@ test('học sinh học bài, xem flashcard và chỉ thấy lời giải sau khi
   await page.getByRole('tab', { name: 'Flashcard' }).click()
   await page.getByRole('button', { name: /Nghiệm của/ }).click()
   await expect(page.getByText('MẶT SAU · LỜI GIẢI')).toBeVisible()
-  await page.getByRole('tab', { name: 'Luyện tập' }).click()
+  await page.getByRole('tab', { name: 'Bài tập' }).click()
+  await expect(page.getByText('Cộng 4 hai vế rồi chia 5, được x = 3.')).toHaveCount(0)
+  await page.getByLabel('Bài làm của em').fill('5x=15 nên x=3.')
+  await page.getByRole('button', { name: 'Nộp bài và xem lời giải tham khảo' }).click()
+  await expect(page.getByText('Cộng 4 hai vế rồi chia 5, được x = 3.')).toBeVisible()
+  await page.getByRole('tab', { name: 'Trắc nghiệm' }).click()
   await page.getByRole('button', { name: /Luyện nhanh A1/ }).click()
   await expect(page.getByText('Chia cả hai vế cho 3, được x = 2.')).toHaveCount(0)
   await page.getByRole('radio').first().check()

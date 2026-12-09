@@ -58,6 +58,7 @@ try {
   await db.exec(await sql('../supabase/migrations/20261209000003_student_link_nonce.sql'))
   phase = 'V3 migration'
   await db.exec(await sql('../supabase/migrations/20261209000004_learning_platform.sql'))
+  await db.exec(await sql('../supabase/migrations/20261209000005_learning_exercises.sql'))
   const survey = await one(`insert into public.student_surveys
     (nickname,daily_study_minutes,math_score,available_days,schedule_undecided,weak_math_topics)
     values ('Học sinh khảo sát',15,6,array['thu-2'],false,array['Căn thức']) returning id`)
@@ -177,6 +178,48 @@ try {
   assert.equal(Number(second.result.score), 10)
   assert.ok((await one('select improved_at from public.student_mistakes where profile_id=$1', [profileA.id])).improved_at)
 
+  phase = 'manual exercise and solution gate'
+  const exercise = await as('authenticated', admin, null, () =>
+    one(`insert into public.learning_exercises(lesson_id,title,problem,difficulty)
+      values ($1,'Bài tập vận dụng','Tìm x biết 5x - 4 = 11. Trình bày từng bước.','TH') returning id`, [lesson.id]))
+  await as('authenticated', admin, null, () =>
+    db.query(`insert into public.learning_exercise_keys(exercise_id,solution)
+      values ($1,'Cộng 4 hai vế được 5x = 15. Chia 5, x = 3. Thử lại: 15 - 4 = 11.')`, [exercise.id]))
+  await as('authenticated', studentA, sessionA, async () => {
+    assert.equal((await one('select count(*)::int as n from public.learning_exercises')).n, 0)
+    assert.equal((await one('select count(*)::int as n from public.learning_exercise_keys')).n, 0)
+  })
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query('select public.admin_publish_exercise($1)', [exercise.id])), '42501')
+  await as('authenticated', admin, null, () =>
+    db.query('select public.admin_publish_exercise($1)', [exercise.id]))
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query(`update public.learning_exercise_keys set solution='Sai lời giải' where exercise_id=$1`, [exercise.id])))
+  const submissionRequest = 'abababab-abab-4aba-8aba-abababababab'
+  const submittedExercise = await as('authenticated', studentA, sessionA, () =>
+    one('select public.submit_learning_exercise($1,$2,$3) as id',
+      [exercise.id, '5x = 15 nên x = 3.', submissionRequest]))
+  const repeatedExercise = await as('authenticated', studentA, sessionA, () =>
+    one('select public.submit_learning_exercise($1,$2,$3) as id',
+      [exercise.id, 'Đáp án mới không thay bài đã nộp.', submissionRequest]))
+  assert.equal(repeatedExercise.id, submittedExercise.id)
+  await reject(() => as('authenticated', studentB, sessionB, () =>
+    db.query('select public.submit_learning_exercise($1,$2,$3)',
+      [exercise.id, 'Thử chiếm mã nộp.', submissionRequest])), '42501')
+  assert.equal((await as('authenticated', studentB, sessionB, () =>
+    one('select count(*)::int as n from public.learning_exercise_review($1)', [submittedExercise.id]))).n, 0)
+  const exerciseReview = await as('authenticated', studentA, sessionA, () =>
+    one('select * from public.learning_exercise_review($1)', [submittedExercise.id]))
+  assert.match(exerciseReview.solution, /x = 3/)
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query('update public.learning_exercise_submissions set score=10 where id=$1', [submittedExercise.id])), '42501')
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query('select public.admin_grade_exercise($1,$2,$3)', [submittedExercise.id, 9, 'Tốt.'])), '42501')
+  await as('authenticated', admin, null, () =>
+    db.query('select public.admin_grade_exercise($1,$2,$3)', [submittedExercise.id, 9, 'Đúng. Cần ghi bước thử lại.']))
+  assert.equal(Number((await as('authenticated', studentA, sessionA, () =>
+    one('select score from public.learning_exercise_submissions where id=$1', [submittedExercise.id]))).score), 9)
+
   phase = 'assignment and suspension'
   await as('authenticated', admin, null, () =>
     db.query(`insert into public.learning_assignments(profile_id,quiz_id,teacher_note,created_by)
@@ -190,6 +233,7 @@ try {
   await as('authenticated', studentA, sessionA, async () => {
     assert.equal((await one('select count(*)::int as n from public.learning_topics')).n, 0)
     assert.equal((await one('select count(*)::int as n from public.learning_attempts')).n, 0)
+    assert.equal((await one('select count(*)::int as n from public.learning_exercise_submissions')).n, 0)
     await reject(() => db.query('select public.start_learning_quiz($1)', [quiz.id]), '42501')
   })
   assert.equal((await one('select count(*)::int as n from public.student_surveys where id=$1', [survey.id])).n, 1)

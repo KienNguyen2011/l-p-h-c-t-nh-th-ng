@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { createClient } from '@supabase/supabase-js'
 import accounts from '../api/student-accounts'
@@ -146,10 +146,51 @@ test('Supabase Local V3: duyệt học liệu, đáp án riêng, chấm điểm 
   })).error)
   assert.equal((await a.student.from('learning_assignments').select('id')).data?.length, 1)
   assert.equal((await b.student.from('learning_assignments').select('id')).data?.length, 0)
+
+  const { data: exercise, error: exerciseError } = await teacher.from('learning_exercises').insert({
+    lesson_id: lesson!.id, title: 'Bài tự luận ngắn',
+    problem: 'Tìm x biết 5x - 4 = 11. Trình bày từng bước.', difficulty: 'TH',
+  }).select('id').single()
+  assert.ifError(exerciseError)
+  assert.ifError((await teacher.from('learning_exercise_keys').insert({
+    exercise_id: exercise!.id,
+    solution: 'Cộng 4 hai vế được 5x = 15. Chia 5 được x = 3. Thử lại: 15 - 4 = 11.',
+  })).error)
+  assert.equal((await a.student.from('learning_exercises').select('id').eq('id', exercise!.id)).data?.length, 0)
+  assert.ifError((await teacher.rpc('admin_publish_exercise', { p_exercise_id: exercise!.id })).error)
+  assert.equal((await a.student.from('learning_exercises').select('id').eq('id', exercise!.id)).data?.length, 1)
+  assert.equal((await a.student.from('learning_exercise_keys').select('solution')).data?.length, 0)
+  const requestId = randomUUID()
+  const { data: submissionId, error: exerciseSubmitError } = await a.student.rpc('submit_learning_exercise', {
+    p_exercise_id: exercise!.id, p_answer: '5x = 15 nên x = 3.', p_request_id: requestId,
+  })
+  assert.ifError(exerciseSubmitError)
+  const { data: repeatedId, error: repeatExerciseError } = await a.student.rpc('submit_learning_exercise', {
+    p_exercise_id: exercise!.id, p_answer: 'Không thay được bài đã nộp.', p_request_id: requestId,
+  })
+  assert.ifError(repeatExerciseError)
+  assert.equal(repeatedId, submissionId)
+  assert.equal((await b.student.rpc('learning_exercise_review', { p_submission_id: submissionId })).data?.length, 0)
+  const { data: exerciseReview, error: reviewError } = await a.student.rpc('learning_exercise_review', {
+    p_submission_id: submissionId,
+  })
+  assert.ifError(reviewError)
+  assert.match(exerciseReview[0].solution, /x = 3/)
+  assert.ok((await a.student.from('learning_exercise_submissions').update({ score: 10 }).eq('id', submissionId)).error)
+  assert.ok((await a.student.rpc('admin_grade_exercise', {
+    p_submission_id: submissionId, p_score: 10, p_feedback: 'Tốt.',
+  })).error)
+  assert.ifError((await teacher.rpc('admin_grade_exercise', {
+    p_submission_id: submissionId, p_score: 9, p_feedback: 'Đúng, nhớ thử lại nghiệm.',
+  })).error)
+  assert.equal(Number((await a.student.from('learning_exercise_submissions')
+    .select('score').eq('id', submissionId).single()).data?.score), 9)
+
   assert.ifError((await teacher.rpc('admin_set_student_status', {
     p_profile_id: profileA, p_status: 'suspended',
   })).error)
   assert.equal((await a.student.from('learning_topics').select('id')).data?.length, 0)
   assert.equal((await a.student.from('learning_attempts').select('id')).data?.length, 0)
+  assert.equal((await a.student.from('learning_exercise_submissions').select('id')).data?.length, 0)
   assert.ok((await a.student.rpc('start_learning_quiz', { p_quiz_id: quiz!.id })).error)
 })

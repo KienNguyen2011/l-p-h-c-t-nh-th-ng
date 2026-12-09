@@ -3,6 +3,9 @@ import { requireSupabase } from './supabase'
 export interface LearningTopic { id: string; code: string; title: string; summary: string; prerequisites: string[]; sort_order: number }
 export interface LearningLesson { id: string; topic_id: string; title: string; summary: string; body: string; estimated_minutes: number; sort_order: number }
 export interface LearningFlashcard { id: string; lesson_id: string; front: string; back: string; sort_order: number }
+export interface LearningExercise { id: string; lesson_id: string; title: string; problem: string; difficulty: 'CB' | 'TH' | 'VD' | 'NC' }
+export interface ExerciseSubmission { id: string; profile_id: string; exercise_id: string; answer_text: string; submitted_at: string; score: number | null; teacher_feedback: string | null }
+export interface ExerciseReview { problem: string; answer_text: string; solution: string; score: number | null; teacher_feedback: string | null; submitted_at: string }
 export interface LearningQuiz { id: string; topic_id: string; title: string; recommended_minutes: 10 | 15 | 20 }
 export interface LearningQuestion { id: string; topic_id: string; stem: string; options: string[]; difficulty: 'CB' | 'TH' | 'VD' | 'NC' }
 export interface LearningAssignment { id: string; profile_id: string; quiz_id: string; due_at: string | null; teacher_note: string; created_at: string }
@@ -15,23 +18,27 @@ export interface QuizResult { score: number; correct: number; total: number; alr
 
 export async function getLearningCatalog(profileId: string) {
   const client = requireSupabase()
-  const [topics, lessons, cards, quizzes, assignments, attempts, mistakes, cardReviews] = await Promise.all([
+  const [topics, lessons, cards, exercises, exerciseSubmissions, quizzes, assignments, attempts, mistakes, cardReviews] = await Promise.all([
     client.from('learning_topics').select('id,code,title,summary,prerequisites,sort_order').order('sort_order').order('code'),
     client.from('learning_lessons').select('id,topic_id,title,summary,body,estimated_minutes,sort_order').order('sort_order'),
     client.from('learning_flashcards').select('id,lesson_id,front,back,sort_order').order('sort_order'),
+    client.from('learning_exercises').select('id,lesson_id,title,problem,difficulty').order('created_at'),
+    client.from('learning_exercise_submissions').select('id,profile_id,exercise_id,answer_text,submitted_at,score,teacher_feedback').eq('profile_id', profileId).order('submitted_at', { ascending: false }),
     client.from('learning_quizzes').select('id,topic_id,title,recommended_minutes').order('created_at'),
     client.from('learning_assignments').select('id,profile_id,quiz_id,due_at,teacher_note,created_at').eq('profile_id', profileId).order('created_at', { ascending: false }),
     client.from('learning_attempts').select('id,profile_id,quiz_id,status,score,correct_count,total_count,started_at,submitted_at').eq('profile_id', profileId).order('started_at', { ascending: false }),
     client.from('student_mistakes').select('profile_id,question_id,wrong_count,next_review_at,improved_at').eq('profile_id', profileId),
     client.from('flashcard_reviews').select('card_id,recall_level,next_review_at,review_count').eq('profile_id', profileId),
   ])
-  for (const response of [topics, lessons, cards, quizzes, assignments, attempts, mistakes, cardReviews]) {
+  for (const response of [topics, lessons, cards, exercises, exerciseSubmissions, quizzes, assignments, attempts, mistakes, cardReviews]) {
     if (response.error) throw response.error
   }
   return {
     topics: (topics.data ?? []) as LearningTopic[],
     lessons: (lessons.data ?? []) as LearningLesson[],
     cards: (cards.data ?? []) as LearningFlashcard[],
+    exercises: (exercises.data ?? []) as LearningExercise[],
+    exerciseSubmissions: (exerciseSubmissions.data ?? []) as ExerciseSubmission[],
     quizzes: (quizzes.data ?? []) as LearningQuiz[],
     assignments: (assignments.data ?? []) as LearningAssignment[],
     attempts: (attempts.data ?? []) as LearningAttempt[],
@@ -84,4 +91,20 @@ export async function getMistakeReview(questionId: string): Promise<MistakeRevie
   const { data, error } = await requireSupabase().rpc('learning_mistake_review', { p_question_id: questionId })
   if (error) throw error
   return (data?.[0] ?? null) as MistakeReview | null
+}
+
+export async function submitLearningExercise(exerciseId: string, answer: string, requestId: string): Promise<string> {
+  const { data, error } = await requireSupabase().rpc('submit_learning_exercise', {
+    p_exercise_id: exerciseId, p_answer: answer, p_request_id: requestId,
+  })
+  if (error || !data) throw error ?? new Error('Chưa nộp được bài tập.')
+  return data as string
+}
+
+export async function getExerciseReview(submissionId: string): Promise<ExerciseReview | null> {
+  const { data, error } = await requireSupabase().rpc('learning_exercise_review', {
+    p_submission_id: submissionId,
+  })
+  if (error) throw error
+  return (data?.[0] ?? null) as ExerciseReview | null
 }

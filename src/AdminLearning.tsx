@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { LessonBody } from './components/MathText'
+import AdminExercises from './AdminExercises'
+import AdminExerciseGrading from './AdminExerciseGrading'
 import { requireSupabase } from './lib/supabase'
 import { listStudentProfiles, type StudentProfileRow } from './lib/student-api'
 import type { LearningFlashcard, LearningLesson, LearningQuestion, LearningQuiz, LearningTopic } from './lib/learning-api'
@@ -16,7 +18,7 @@ type QuizItem = { quiz_id: string; question_id: string; position: number }
 type Assignment = { id: string; profile_id: string; quiz_id: string; due_at: string | null; teacher_note: string }
 type Catalog = { topics: Topic[]; lessons: Lesson[]; cards: Card[]; questions: Question[];
   keys: Key[]; quizzes: Quiz[]; quizItems: QuizItem[]; assignments: Assignment[]; profiles: StudentProfileRow[] }
-type Tab = 'topics' | 'lessons' | 'cards' | 'questions' | 'quizzes' | 'assignments'
+type Tab = 'topics' | 'lessons' | 'cards' | 'questions' | 'quizzes' | 'exercises' | 'assignments' | 'grading'
 
 async function loadCatalog(): Promise<Catalog> {
   const client = requireSupabase()
@@ -143,9 +145,12 @@ export default function AdminLearning() {
     {error && <div className="v2-message v2-message-error" role="alert">{error}</div>}
     {notice && <div className="v2-message" role="status">{notice}</div>}
     <div className="admin-learning-tabs" role="tablist" aria-label="Quản lý học liệu">
-      {([['topics', 'Chuyên đề'], ['lessons', 'Bài giảng'], ['cards', 'Flashcard'], ['questions', 'Câu hỏi'], ['quizzes', 'Trắc nghiệm'], ['assignments', 'Giao bài']] as const).map(([id, label]) =>
+      {([['topics', 'Chuyên đề'], ['lessons', 'Bài giảng'], ['cards', 'Flashcard'], ['questions', 'Câu hỏi'], ['quizzes', 'Trắc nghiệm'], ['exercises', 'Bài tập'], ['assignments', 'Giao bài'], ['grading', 'Chấm bài']] as const).map(([id, label]) =>
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setError(''); setNotice('') }}>{label}</button>)}
     </div>
+
+    {tab === 'exercises' && <AdminExercises />}
+    {tab === 'grading' && <AdminExerciseGrading />}
 
     {tab === 'topics' && <div className="admin-learning-grid"><section className="v2-panel"><h2>Tạo chuyên đề nháp</h2>
       <form className="v2-stack-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void run(async () => {

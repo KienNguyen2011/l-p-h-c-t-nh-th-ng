@@ -3,15 +3,15 @@ import { BookOpen, CircleCheck, RotateCcw } from 'lucide-react'
 import { learningPlanByMinutes } from './config/learning-plan.config'
 import { LessonBody, MathText } from './components/MathText'
 import {
-  getLearningCatalog, getMistakeReview, getQuizQuestions, getQuizReview,
-  reviewFlashcard, startLearningQuiz, submitLearningQuiz,
-  type LearningQuestion, type MistakeReview, type QuizResult, type QuizReview,
+  getExerciseReview, getLearningCatalog, getMistakeReview, getQuizQuestions, getQuizReview,
+  reviewFlashcard, startLearningQuiz, submitLearningExercise, submitLearningQuiz,
+  type ExerciseReview, type LearningQuestion, type MistakeReview, type QuizResult, type QuizReview,
 } from './lib/learning-api'
 import type { StudentBundle } from './lib/student-api'
 import './student-learning.css'
 
 type Catalog = Awaited<ReturnType<typeof getLearningCatalog>>
-type LearningTab = 'lessons' | 'flashcards' | 'quizzes' | 'mistakes'
+type LearningTab = 'lessons' | 'flashcards' | 'exercises' | 'quizzes' | 'mistakes'
 
 function dateLabel(value: string | null) {
   if (!value) return 'Chưa có lịch'
@@ -38,6 +38,10 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
   const [lessonId, setLessonId] = useState('')
   const [cardId, setCardId] = useState('')
   const [cardFlipped, setCardFlipped] = useState(false)
+  const [exerciseId, setExerciseId] = useState('')
+  const [exerciseAnswer, setExerciseAnswer] = useState('')
+  const [exerciseRequestId, setExerciseRequestId] = useState(() => crypto.randomUUID())
+  const [exerciseReview, setExerciseReview] = useState<ExerciseReview | null>(null)
   const [quizId, setQuizId] = useState('')
   const [attemptId, setAttemptId] = useState('')
   const [questions, setQuestions] = useState<LearningQuestion[]>([])
@@ -57,6 +61,8 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
   const selectedLesson = topicLessons.find((lesson) => lesson.id === lessonId) ?? topicLessons[0]
   const lessonCards = catalog?.cards.filter((card) => card.lesson_id === selectedLesson?.id) ?? []
   const selectedCard = lessonCards.find((card) => card.id === cardId) ?? lessonCards[0]
+  const lessonExercises = catalog?.exercises.filter((exercise) => exercise.lesson_id === selectedLesson?.id) ?? []
+  const selectedExercise = lessonExercises.find((exercise) => exercise.id === exerciseId) ?? lessonExercises[0]
   const topicQuizzes = catalog?.quizzes.filter((quiz) => quiz.topic_id === selectedTopic?.id) ?? []
   const assignedQuizIds = new Set(catalog?.assignments.map((assignment) => assignment.quiz_id) ?? [])
 
@@ -107,6 +113,28 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
     finally { setBusy(false) }
   }
 
+  async function submitExercise() {
+    if (!selectedExercise || !exerciseAnswer.trim() || busy) return
+    setBusy(true); setError('')
+    try {
+      const id = await submitLearningExercise(selectedExercise.id, exerciseAnswer, exerciseRequestId)
+      const reviewed = await getExerciseReview(id)
+      if (!reviewed) throw new Error('Bài đã nộp nhưng chưa tải được lời giải. Em mở lại bài đã nộp nhé.')
+      setExerciseReview(reviewed)
+      setExerciseAnswer(''); setExerciseRequestId(crypto.randomUUID())
+      await reload()
+      setNotice('Đã lưu bài làm. Giáo viên sẽ chấm và nhận xét khi có thời gian nhé.')
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa nộp được bài tập.') }
+    finally { setBusy(false) }
+  }
+
+  async function openExerciseSubmission(submissionId: string) {
+    setBusy(true); setError('')
+    try { setExerciseReview(await getExerciseReview(submissionId)) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa tải được bài đã nộp.') }
+    finally { setBusy(false) }
+  }
+
   if (!catalog) return <section className="student-panel"><h2>Góc học tập</h2><p>{error || 'Đang tải bài học đã duyệt...'}</p></section>
 
   return <>
@@ -118,34 +146,46 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
       <div className="student-plan"><div className="student-stat"><span>Lý thuyết</span><strong>{plan.theory} phút</strong></div><div className="student-stat"><span>Trắc nghiệm</span><strong>{plan.quiz} phút</strong></div><div className="student-stat"><span>Bài tập</span><strong>{plan.exercise} phút</strong></div><div className="student-stat"><span>Tổng kết</span><strong>{plan.review} phút</strong></div></div>
       <p>Đây là gợi ý, không phải đồng hồ bắt buộc. Thời gian mở trang không được tính là giờ học.</p>
     </section>
+    {catalog.assignments.some((assignment) => catalog.quizzes.some((quiz) => quiz.id === assignment.quiz_id)) &&
+      <section className="student-panel"><h2>Bài anh giao</h2><ul className="learning-item-list">
+        {catalog.assignments.map((assignment) => {
+          const quiz = catalog.quizzes.find((item) => item.id === assignment.quiz_id)
+          if (!quiz) return null
+          const completed = catalog.attempts.some((attempt) => attempt.quiz_id === quiz.id && attempt.status === 'submitted')
+          return <li key={assignment.id}><button type="button" disabled={busy} onClick={() => { setTab('quizzes'); setTopicId(quiz.topic_id); void beginQuiz(quiz.id) }}>
+            {quiz.title}<small>{quiz.recommended_minutes} phút gợi ý · {completed ? 'Đã nộp, có thể luyện lại' : 'Chưa nộp'}
+              {assignment.due_at ? ` · Hạn gợi ý ${dateLabel(assignment.due_at)}` : ''}</small>
+            {assignment.teacher_note && <small>Lời anh: {assignment.teacher_note}</small>}</button></li>
+        })}</ul></section>}
     {error && <div className="student-notice student-notice-error" role="alert">{error}</div>}
     {notice && <div className="student-notice" role="status">{notice}</div>}
     {!catalog.topics.length ? <section className="student-panel student-coming-soon"><BookOpen size={36} /><h2>Chưa có bài được duyệt</h2><p>Anh đang kiểm chứng học liệu. Khi bài đầu tiên được duyệt, nó sẽ xuất hiện ở đây.</p></section> : <>
       <div className="learning-tabs" role="tablist" aria-label="Góc học tập">
-        {([['lessons', 'Bài học'], ['flashcards', 'Flashcard'], ['quizzes', 'Luyện tập'], ['mistakes', 'Lỗi sai']] as const).map(([id, label]) =>
+        {([['lessons', 'Bài học'], ['flashcards', 'Flashcard'], ['exercises', 'Bài tập'], ['quizzes', 'Trắc nghiệm'], ['mistakes', 'Lỗi sai']] as const).map(([id, label]) =>
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setError(''); setNotice('') }}>{label}</button>)}
       </div>
       {tab !== 'mistakes' && <div className="learning-topic-picker" aria-label="Chuyên đề">{catalog.topics.map((topic) =>
         <button type="button" key={topic.id} aria-pressed={selectedTopic?.id === topic.id}
-          onClick={() => { setTopicId(topic.id); setLessonId(''); setCardId(''); setCardFlipped(false); setQuizId(''); setAttemptId(''); setResult(null) }}>
+          onClick={() => { setTopicId(topic.id); setLessonId(''); setCardId(''); setCardFlipped(false); setExerciseId(''); setExerciseReview(null); setQuizId(''); setAttemptId(''); setResult(null) }}>
           <strong>{topic.code}</strong> {topic.title}</button>)}</div>}
 
       {tab === 'lessons' && <div className="student-grid"><section className="student-panel">
         <h2>{selectedTopic?.title}</h2><p>{selectedTopic?.summary}</p>
         {topicLessons.length ? <ul className="learning-item-list">{topicLessons.map((lesson) =>
           <li key={lesson.id}><button type="button" aria-current={selectedLesson?.id === lesson.id ? 'true' : undefined}
-            onClick={() => setLessonId(lesson.id)}>{lesson.title}<small>{lesson.estimated_minutes} phút · Bài học</small></button></li>)}</ul>
+            onClick={() => { setLessonId(lesson.id); setExerciseId(''); setExerciseReview(null) }}>{lesson.title}<small>{lesson.estimated_minutes} phút · Bài học</small></button></li>)}</ul>
           : <p>Chuyên đề này chưa có bài học được duyệt.</p>}
       </section><section className="student-panel">{selectedLesson ? <>
         <span className="student-kicker">BÀI HỌC</span><h2>{selectedLesson.title}</h2><p>{selectedLesson.summary}</p>
         <LessonBody body={selectedLesson.body} />
         {lessonCards.length > 0 && <button className="learning-primary" type="button" onClick={() => setTab('flashcards')}>Ôn bằng flashcard →</button>}
+        {lessonExercises.length > 0 && <button className="learning-primary" type="button" onClick={() => setTab('exercises')}>Làm bài tập →</button>}
       </> : <p>Chọn bài học để bắt đầu nhé.</p>}</section></div>}
 
       {tab === 'flashcards' && <div className="student-grid"><section className="student-panel"><h2>Chọn bài học</h2>
         {topicLessons.length ? <ul className="learning-item-list">{topicLessons.map((lesson) => <li key={lesson.id}>
           <button type="button" aria-current={selectedLesson?.id === lesson.id ? 'true' : undefined}
-            onClick={() => { setLessonId(lesson.id); setCardId(''); setCardFlipped(false) }}>{lesson.title}
+            onClick={() => { setLessonId(lesson.id); setCardId(''); setCardFlipped(false); setExerciseId(''); setExerciseReview(null) }}>{lesson.title}
             <small>{catalog.cards.filter((card) => card.lesson_id === lesson.id).length} thẻ</small></button></li>)}</ul>
           : <p>Chưa có bài học.</p>}
       </section><section className="student-panel"><h2>Flashcard</h2>{selectedCard ? <>
@@ -162,6 +202,29 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
         </div>}
         <p className="student-footnote">Đánh dấu này chỉ lên lịch ôn lại, không tự nâng điểm năng lực.</p>
       </> : <p>Bài học này chưa có flashcard được duyệt.</p>}</section></div>}
+
+      {tab === 'exercises' && <div className="student-grid"><section className="student-panel"><h2>Bài tập {selectedTopic?.title}</h2>
+        {topicLessons.map((lesson) => <div key={lesson.id}><h3>{lesson.title}</h3><ul className="learning-item-list">
+          {catalog.exercises.filter((exercise) => exercise.lesson_id === lesson.id).map((exercise) => <li key={exercise.id}>
+            <button type="button" aria-current={selectedExercise?.id === exercise.id ? 'true' : undefined}
+              onClick={() => { setLessonId(lesson.id); setExerciseId(exercise.id); setExerciseReview(null); setExerciseAnswer(''); setExerciseRequestId(crypto.randomUUID()) }}>
+              {exercise.title}<small>Mức {exercise.difficulty} · Tự luận ngắn</small></button></li>)}</ul></div>)}
+        {!catalog.exercises.some((exercise) => topicLessons.some((lesson) => lesson.id === exercise.lesson_id)) && <p>Chưa có bài tập đã duyệt.</p>}
+      </section><section className="student-panel">{selectedExercise ? <><span className="student-kicker">BÀI TẬP TỰ LUẬN</span>
+        <h2>{selectedExercise.title}</h2><p><MathText text={selectedExercise.problem} /></p>
+        <label className="learning-answer-label">Bài làm của em<textarea rows={8} maxLength={5000} value={exerciseAnswer}
+          onChange={(event) => setExerciseAnswer(event.target.value)} placeholder="Viết từng bước. Anh sẽ xem và chấm tay, không tự chấm bằng AI." /></label>
+        <button type="button" className="learning-primary" disabled={busy || !exerciseAnswer.trim()} onClick={() => void submitExercise()}>Nộp bài và xem lời giải tham khảo</button>
+        {catalog.exerciseSubmissions.some((submission) => submission.exercise_id === selectedExercise.id) && <><h3>Bài em đã nộp</h3><ul className="learning-item-list">{catalog.exerciseSubmissions.filter((submission) => submission.exercise_id === selectedExercise.id).map((submission) =>
+          <li key={submission.id}><button type="button" disabled={busy} onClick={() => void openExerciseSubmission(submission.id)}>
+            {dateLabel(submission.submitted_at)}<small>{submission.score === null ? 'Chờ anh chấm' : `${submission.score}/10 · Đã nhận xét`}</small></button></li>)}</ul></>}
+        {exerciseReview && <article className="learning-question learning-question-result"><h3>Bài đã nộp</h3>
+          <p><strong>Em làm:</strong> <MathText text={exerciseReview.answer_text} /></p>
+          <div className="learning-explanation"><strong>Lời giải tham khảo:</strong> <MathText text={exerciseReview.solution} /></div>
+          <p>{exerciseReview.score === null ? 'Anh chưa chấm điểm bài này.' : `Điểm: ${exerciseReview.score}/10`}</p>
+          {exerciseReview.teacher_feedback && <p><strong>Nhận xét của anh:</strong> {exerciseReview.teacher_feedback}</p>}
+        </article>}
+      </> : <p>Chọn bài tập đã duyệt để làm nhé.</p>}</section></div>}
 
       {tab === 'quizzes' && <div className="student-panel"><h2>Luyện tập {selectedTopic?.title}</h2>
         {!attemptId ? <>{catalog.assignments.filter((assignment) => topicQuizzes.some((quiz) => quiz.id === assignment.quiz_id)).length > 0 &&

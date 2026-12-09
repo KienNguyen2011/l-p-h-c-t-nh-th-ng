@@ -6,4 +6,6 @@ admin_users dùng Auth UUID để nhận diện Admin. student_profiles có surv
 
 Migration `20261209000004_learning_platform.sql` thêm chuyên đề, bài giảng, flashcard, câu hỏi, khóa đáp án riêng, bài luyện, bài giao, bài nộp và lịch sử lỗi sai/ôn thẻ. Học sinh chỉ đọc nội dung đã xuất bản khi phiên V2 hợp lệ. `learning_question_keys` chỉ Admin đọc; RPC `learning_quiz_review` trả đáp án sau khi bài của chính học sinh đã nộp. RPC `submit_learning_quiz` chấm và ghi điểm/lỗi sai trong một transaction; bảng kết quả không cho học sinh ghi trực tiếp. Câu hỏi và khóa đáp án đã xuất bản bị khóa nội dung để giữ lịch sử chấm; sửa đề cần tạo bản câu hỏi mới. V3 không sửa/xóa bảng V1–V2.
 
+Migration `20261209000005_learning_exercises.sql` thêm bài tập tự luận, khóa lời giải riêng và bài nộp bất biến với `request_id` chống nộp lặp. RPC học sinh ghi bài làm và chỉ sau đó xem lời giải tham khảo; RPC Admin chấm điểm/nhận xét thủ công. Học sinh không được tự ghi điểm hoặc xem bài của bạn khác. Bài tập và lời giải đã duyệt bị khóa nội dung; muốn sửa phải tạo phiên bản mới.
+
 Chi tiết luồng Auth, rollback và giới hạn kiểm thử: [USERNAME_AUTH_AND_DEPLOYMENT.md](./USERNAME_AUTH_AND_DEPLOYMENT.md).
