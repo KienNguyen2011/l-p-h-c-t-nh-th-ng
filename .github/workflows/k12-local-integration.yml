@@ -63,13 +63,18 @@ jobs:
           docker exec "$container" pg_dump -U postgres -d postgres -Fc --no-owner --no-privileges \
             --schema=auth --schema=public --schema=app_private -f /tmp/k12-synthetic.backup
           docker exec "$container" createdb -U postgres -T template0 k12_restore_check
+          # template0 already contains public; remove it only in this disposable restore database.
+          docker exec "$container" psql -U postgres -d k12_restore_check -v ON_ERROR_STOP=1 \
+            -c 'drop schema public cascade'
           docker exec "$container" pg_restore -U postgres -d k12_restore_check \
-            --clean --if-exists --no-owner --no-privileges --exit-on-error /tmp/k12-synthetic.backup
-          query='select (select count(*) from auth.users), (select count(*) from public.student_surveys), (select count(*) from public.student_profiles), (select count(*) from public.survey_settings)'
-          original=$(docker exec "$container" psql -U postgres -d postgres -Atc "$query")
-          restored=$(docker exec "$container" psql -U postgres -d k12_restore_check -Atc "$query")
+            --no-owner --no-privileges --exit-on-error /tmp/k12-synthetic.backup
+          docker cp scripts/verify-k12-restore.sql "$container":/tmp/verify-k12-restore.sql
+          original=$(docker exec "$container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atf /tmp/verify-k12-restore.sql)
+          restored=$(docker exec "$container" psql -U postgres -d k12_restore_check -v ON_ERROR_STOP=1 -Atf /tmp/verify-k12-restore.sql)
           test "$original" = "$restored"
-          echo "Synthetic Auth, survey, profile and settings row counts match after restore."
+          test "$(docker exec "$container" psql -U postgres -d k12_restore_check -Atc 'select count(*) from auth.users')" -ge 3
+          test "$(docker exec "$container" psql -U postgres -d k12_restore_check -Atc 'select count(*) from public.student_profiles')" -ge 2
+          echo "Synthetic Auth/data rows, columns, constraints, RLS, policies, functions and triggers match after restore."
       - name: Inspect synthetic Auth errors after failure
         if: failure()
         run: docker logs supabase_auth_k12-local --tail 80 2>&1 | grep -E 'error|ERROR|failed|Failed' || true
