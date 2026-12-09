@@ -6,9 +6,9 @@
 | --- | --- | --- |
 | Secret | Chỉ Function đọc SUPABASE_SECRET_KEY; frontend dùng publishable key; .env và learning-resources bị gitignore | Rà Git trước push; cần kiểm tra Vercel Environment sau deploy |
 | Quyền Admin | JWT Supabase và admin_users trước Auth Admin API; RPC quản lý tài khoản chỉ grant service_role | API mock đạt; cần Auth thật |
-| Liên kết Auth | Trigger kiểm nonce dùng một lần trong metadata cùng hồ sơ, username, trạng thái và đồng ý trong transaction tạo user; nonce xóa sau liên kết | GoTrue Local phát hiện app_metadata đến muộn; migration bổ sung dùng nonce, cần chạy lại CI |
-| Cô lập học sinh | RLS dùng Auth UUID, trạng thái active, cờ đổi mật khẩu, session hợp lệ; không cho học sinh tự ghi điểm | PGlite đạt; cần PostgREST local |
-| Đổi/cấp lại mật khẩu | Mật khẩu tạm ngẫu nhiên, hiện một lần; operation ID ngăn hai thao tác đồng thời; signOut toàn cục và dấu thời gian RLS chặn JWT cũ | API mock/PGlite đạt; cần kiểm thử phiên thật |
+| Liên kết Auth | Trigger kiểm nonce dùng một lần trong metadata cùng hồ sơ, username, trạng thái và đồng ý trong transaction tạo user; nonce xóa sau liên kết | GoTrue Local đạt trong workflow #3 |
+| Cô lập học sinh | RLS dùng Auth UUID, trạng thái active, cờ đổi mật khẩu, session hợp lệ; không cho học sinh tự ghi điểm | PGlite và PostgREST Local đạt với hai học sinh giả |
+| Đổi/cấp lại mật khẩu | Mật khẩu tạm ngẫu nhiên, hiện một lần; operation ID ngăn hai thao tác đồng thời; signOut toàn cục và dấu thời gian RLS chặn JWT cũ | API mock/PGlite và GoTrue Local đạt |
 | Khảo sát cũ/K11 | Migration bổ sung, không xóa V1; không truy cập K11 | PGlite giữ V1; Production chưa thay đổi |
 | Học liệu | PDF gốc và bản nháp có đáp án bị ignore | Commit ddb6a90 từng chứa 10 đáp án A3 trong Git công khai; các câu q1–q10 nghỉ hưu, không dùng làm bài kiểm tra/giao bài |
 

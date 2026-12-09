@@ -13,8 +13,8 @@
 
 ## Còn cần xác nhận
 
-- Supabase Local CI đã chạy migration thật; workflow #1 và #2 phát hiện GoTrue ghi app_metadata sau INSERT auth.users. Bản vá nonce trong user_metadata đang chờ CI xác nhận liên kết và Auth sessions.
-- Vercel Function runtime, cấu hình Preview an toàn, backup/restore và smoke Production sau phê duyệt.
+- Workflow [Supabase Local #3](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48241816543) trên commit `28908c4` đã đạt: migration thật, GoTrue Auth, Function, đổi/cấp lại mật khẩu, RLS A/B và giữ khảo sát V1. Bản vá nonce đã giải quyết lỗi workflow #1 và #2.
+- Vercel Function runtime/route, cấu hình Preview an toàn, backup/restore và smoke Production sau phê duyệt.
 - Học liệu draft cần giáo viên kiểm duyệt trước khi xuất bản.
 
 Xem [kiến trúc/triển khai](./USERNAME_AUTH_AND_DEPLOYMENT.md), [kiểm thử](./TEST_REPORT.md), [bảo mật](./SECURITY_REVIEW.md) và [nguồn học liệu](./CONTENT_SOURCES.md).
