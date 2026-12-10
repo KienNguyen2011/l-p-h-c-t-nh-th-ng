@@ -21,8 +21,8 @@
 ## Còn cần xác nhận
 
 - Workflow [Supabase Local #3](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48241816543) trên commit `28908c4` đã đạt: migration thật, GoTrue Auth, Function, đổi/cấp lại mật khẩu, RLS A/B và giữ khảo sát V1. Bản vá nonce đã giải quyết lỗi workflow #1 và #2.
-- Vercel Function GET đã hoạt động trên Preview cũ; POST trên Preview chưa qua lớp Vercel Authentication. Cần xác nhận lại cấu hình biến Function Production trong đúng Vercel project; trước đây chỉ thấy hai biến frontend. Không dùng secret Production ở Preview.
-- Cần chốt HEAD có CI xanh, kiểm tra Vercel Production deployment/biến môi trường và xin phê duyệt merge `main`/deploy riêng. Chưa thử POST Function trên cloud hoặc đăng nhập Admin qua GoTrue với dữ liệu thật sau migration. Học liệu vẫn là draft.
+- Kết nối Vercel xác nhận đúng project `lophoctadao/l-p-h-c-t-nh-th-ng-dufb`: Production deployment V1 `eac8d69` và Preview feature `9af80e9` đều `READY`. Scope Production chỉ có hai biến `VITE_SUPABASE_*`; **thiếu `SUPABASE_URL` và `SUPABASE_SECRET_KEY` cho Functions**. Function GET đã hoạt động trên Preview cũ; POST trên Preview chưa qua lớp Vercel Authentication. Không dùng secret Production ở Preview.
+- Cần cấu hình hai biến Function server ở scope Production, chốt HEAD có CI xanh và xin phê duyệt merge `main`/deploy riêng. Chưa thử POST Function trên cloud hoặc đăng nhập Admin qua GoTrue với dữ liệu thật sau migration. Học liệu vẫn là draft.
 - Học liệu draft cần giáo viên kiểm duyệt trước khi xuất bản.
 
 Xem [kiến trúc/triển khai](./USERNAME_AUTH_AND_DEPLOYMENT.md), [kiểm thử](./TEST_REPORT.md), [bảo mật](./SECURITY_REVIEW.md) và [nguồn học liệu](./CONTENT_SOURCES.md).

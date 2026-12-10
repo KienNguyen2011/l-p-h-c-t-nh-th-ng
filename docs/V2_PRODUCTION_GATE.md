@@ -8,7 +8,7 @@
 2. Mốc truy vấn chỉ đọc ngày 10/12: PostgreSQL 17.12, `admin_users=1`, `student_surveys=36`, `survey_settings=1`, `is_open=true`, Auth user/identity đều 1; 2/16/4 cột, cả ba bảng bật RLS, 5 policy và 1 trigger V1 khớp `supabase/schema.sql`. Chạy lại `scripts/verify-k12-v1-readonly.sql` ngay trước và sau migration để bắt thay đổi. Không xuất nội dung khảo sát của học sinh.
 3. Sau khi đổi mật khẩu database, URI mới đã kết nối đúng K12 qua TLS phía client. Archive mới `k12-pre-v2-20261210T033012Z.dump` (145817 byte), SHA256 `7813A1A7211AA9DF620A6B0A0FE9F2F9528F961BA0BFE3ACBDB1FBB19BCAE888`, đã restore trên PostgreSQL 17 local. Hash dữ liệu V1/Auth và metadata khớp nguồn; 25 FK validate. File chỉ ở `.local-k12/backups/`, bị Git/Vercel ignore và giới hạn ACL NTFS.
 4. Ba migration đã dry-run trên bản restore thật rồi được Supabase CLI `3.5.0` áp dụng **từng file** trên đúng K12 Production. Sau mỗi file đã kiểm tra history, hash dữ liệu V1/Auth, bảng/RLS/policy/FK, cấu hình và API khảo sát V1. Kết quả cuối: 5 bảng V2 bật RLS, 17 policy V2, 35 FK hợp lệ, history đúng 3 version; Auth user/identity/Admin/khảo sát/cài đặt vẫn 1/1/1/36/1, khảo sát vẫn mở. Không dùng `db reset` hoặc restore đè Production.
-5. GitHub `main` còn ở V1 `eac8d69`; status Vercel của commit này thành công. Cần xác nhận lại deployment hiện phục vụ và cấu hình Function trong đúng Dashboard Vercel trước merge/deploy. Không gắn secret Production vào Preview.
+5. GitHub `main` còn ở V1 `eac8d69`; kết nối Vercel xác nhận Production deployment `READY` ở đúng commit đó, còn Preview feature `9af80e9` cũng `READY`. Vercel Production hiện chỉ có `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY`; thiếu hai biến Function server `SUPABASE_URL`, `SUPABASE_SECRET_KEY`. Không gắn secret Production vào Preview.
 
 ## Thứ tự phát hành sau phê duyệt merge/deploy riêng
 
@@ -33,4 +33,4 @@
 
 - Bước database Production đã hoàn thành; bản backup mới và bằng chứng hash vẫn được giữ local. Không khôi phục đè Production.
 - Preview có Vercel Authentication và không có Supabase Preview riêng; POST end to end trên cloud chưa được thử. Supabase Local dùng Auth thật và dữ liệu giả bù một phần, nhưng không thay thế kiểm tra sau deploy.
-- Vercel Production Function config và POST trên cloud chưa được xác nhận lại; cần hoàn tất trước và sau deploy. Website V1 được kiểm tra qua API khảo sát công khai, chưa qua phiên Admin trên URL Production trong lượt migration này.
+- Vercel Function server chưa được cấu hình đủ hai biến Production; POST trên cloud và phiên Admin trên URL Production chưa được kiểm thử trong lượt migration này. Website V1 được kiểm tra qua API khảo sát công khai và deployment `READY`; cần smoke test trang thật sau deploy.
