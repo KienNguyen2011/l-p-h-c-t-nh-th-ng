@@ -1,6 +1,6 @@
 # Báo cáo kiểm thử K12
 
-**10/12/2026.** Môi trường: nhánh feature; Production chỉ được đọc và sao lưu, không chạy migration.
+**10/12/2026.** Môi trường: nhánh feature; ba migration V2 đã được phê duyệt và áp dụng trên đúng Supabase K12 Production. Chưa merge hoặc deploy Vercel Production.
 
 | Kiểm tra | Kết quả |
 | --- | --- |
@@ -14,9 +14,13 @@
 | Supabase Auth/PostgREST thật | [Workflow #3](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48241816543) đạt: schema V1 + ba migration, GoTrue Auth, Function, hai học sinh giả, đổi/cấp lại mật khẩu, RLS và bảo toàn khảo sát. Workflow #1/#2 từng lỗi vì app_metadata đến sau INSERT; migration nonce đã khắc phục. |
 | Vercel Preview Function thật | Commit `4dfaee1` ở đúng Vercel project K12 đã trả JSON 405 cho GET ở cả hai Function. Lỗi import ESM 500 trước đó đã hết. POST chưa được kiểm thử trên Preview vì Vercel Authentication chặn request ngoài phiên đăng nhập và không có biến Supabase Preview. |
 | Backup/restore Production K12 | Archive `k12-pre-v2-20261209T182134Z.dump`, 145817 byte, SHA256 `832F5C42BBC60B38E2DC03EEF6A0041510736AED0693A70BEB436751C60F7B79`, giữ ownership/GRANT. Restore trên PostgreSQL 17 local riêng đạt: Auth user/identity/Admin/khảo sát/cài đặt = 1/1/1/36/1, 25 FK validate. Hash từng bảng dữ liệu V1/Auth và hash cột, constraint, RLS, policy, function, trigger khớp nguồn. Không in hàng dữ liệu. |
+| Backup sau khi đổi mật khẩu | URI mới kết nối đúng project qua TLS phía client. Archive `k12-pre-v2-20261210T033012Z.dump`, 145817 byte, SHA256 `7813A1A7211AA9DF620A6B0A0FE9F2F9528F961BA0BFE3ACBDB1FBB19BCAE888`. Restore local khớp hash dữ liệu V1/Auth và metadata nguồn; dry-run ba migration trên bản restore đạt. Archive và bằng chứng chỉ ở `.local-k12/` được bảo vệ. |
 | Dry-run V2 trên bản restore thật | Ba migration `20261130000001`, `20261208000002`, `20261209000003` chạy thành công chỉ ở database local `k12_restore_check` trên `127.0.0.1`. Có năm bảng V2 bật RLS, 17 policy, username và function cần thiết. Hash dữ liệu năm bảng V1/Auth giữ nguyên; cụm local thử đã xóa. |
+| Migration 1 Production | CLI `3.5.0` áp dụng `20261130000001`, history=1. 5 bảng V2 bật RLS, 17 policy V2, 35 FK hợp lệ. Thêm đúng policy đọc khảo sát của chính học sinh; năm policy V1 cũ không đổi. Hash năm bảng V1/Auth và API khảo sát V1 không đổi. |
+| Migration 2 Production | Áp dụng `20261208000002`, history=2. Username và function tài khoản/trạng thái truy cập hiện diện; 5 bảng RLS, 17 policy, 35 FK hợp lệ. Hash dữ liệu V1/Auth, policy V1 cũ và API khảo sát V1 không đổi. |
+| Migration 3 Production | Áp dụng `20261209000003`, SQL và Dashboard xác nhận history=3. Có nonce, unique index và trigger liên kết Auth; 5 bảng RLS, 17 policy, 35 FK hợp lệ. Hash dữ liệu V1/Auth và API khảo sát V1 không đổi. Cuối cùng vẫn Auth user/identity/Admin/khảo sát/cài đặt = 1/1/1/36/1, `is_open=true`. |
 | Backup/restore dữ liệu giả CI | [CI #21](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48369505035) đạt: Supabase Local dump/restore dữ liệu giả vào database riêng, hash dữ liệu và metadata khớp. Guard từ chối database sai tên và giữ bảng cũ. |
 | Học liệu A3 draft | 10 đáp án và 4 bài tập đạt kiểm tra điều kiện/giá trị biên độc lập; 10 câu q1–q10 đã nghỉ hưu do lộ đáp án trong Git công khai, chưa duyệt xuất bản |
 | Học liệu A1 draft | 8 câu trắc nghiệm và 3 bài tập/lời giải đạt script kiểm chứng độc lập; giữ local ngoài Git, chờ giáo viên duyệt |
 
-Các phép thử tích hợp được triển khai trong tests/local-supabase.test.ts và workflow .github/workflows/k12-local-integration.yml với dữ liệu giả. Cổng Production gồm kết quả CI xanh, backup/restore, kiểm tra cấu hình, phê duyệt migration và deploy riêng. Xem [hướng dẫn](./USERNAME_AUTH_AND_DEPLOYMENT.md).
+Các phép thử tích hợp được triển khai trong tests/local-supabase.test.ts và workflow .github/workflows/k12-local-integration.yml với dữ liệu giả. [CI commit `9bc1110`](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48376611950) xanh. Cổng database đã hoàn thành; cổng Vercel còn cần xác nhận cấu hình Function, phê duyệt merge/deploy và smoke test. Xem [báo cáo Production](./V2_PRODUCTION_MIGRATION_REPORT.md).
