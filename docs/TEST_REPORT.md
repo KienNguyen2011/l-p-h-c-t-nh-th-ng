@@ -1,6 +1,6 @@
 # Báo cáo kiểm thử K12
 
-**10/12/2026.** Ba migration V2 đã áp dụng trên đúng Supabase K12 Production. Mã V2 đã triển khai Vercel Production ở `c012dd5`; kiểm thử có phiên Admin/học sinh giả chưa hoàn thành. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md).
+**10/12/2026.** Ba migration V2 đã áp dụng trên đúng Supabase K12 Production. Mã V2 đã triển khai Vercel Production ở `c012dd5`; POST tạo hai tài khoản giả qua phiên Admin đạt, còn chờ kiểm thử đăng nhập/phân quyền học sinh. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md).
 
 | Kiểm tra | Kết quả |
 | --- | --- |
@@ -19,9 +19,10 @@
 | Migration 1 Production | CLI `3.5.0` áp dụng `20261130000001`, history=1. 5 bảng V2 bật RLS, 17 policy V2, 35 FK hợp lệ. Thêm đúng policy đọc khảo sát của chính học sinh; năm policy V1 cũ không đổi. Hash năm bảng V1/Auth và API khảo sát V1 không đổi. |
 | Migration 2 Production | Áp dụng `20261208000002`, history=2. Username và function tài khoản/trạng thái truy cập hiện diện; 5 bảng RLS, 17 policy, 35 FK hợp lệ. Hash dữ liệu V1/Auth, policy V1 cũ và API khảo sát V1 không đổi. |
 | Migration 3 Production | Áp dụng `20261209000003`, SQL và Dashboard xác nhận history=3. Có nonce, unique index và trigger liên kết Auth; 5 bảng RLS, 17 policy, 35 FK hợp lệ. Hash dữ liệu V1/Auth và API khảo sát V1 không đổi. Cuối cùng vẫn Auth user/identity/Admin/khảo sát/cài đặt = 1/1/1/36/1, `is_open=true`. |
-| Vercel Production V2 | `main=c012dd5`, CI xanh; deployment `dpl_8cvNR1thNpXvhBHZiUGLLovSo2eg` `READY`. Cả hai biến Function server chỉ Production, secret không được đọc. GET ba trang chính 200; GET Function 405; POST không token 401. Runtime log truy vấn không có bản ghi. POST có token Admin và luồng hai học sinh giả còn chờ. |
+| Vercel Production V2 | `main=c012dd5`, CI xanh; deployment `dpl_8cvNR1thNpXvhBHZiUGLLovSo2eg` `READY`. Hai biến Function server chỉ Production, secret không được đọc. GET ba trang chính 200; GET Function 405; POST không token 401; POST Admin tạo hai tài khoản giả đạt. Runtime log có một dòng info, không thấy error/fatal. |
+| Smoke test hai học sinh giả | `TEST_K12_V2_A/B` đã tạo thủ công, mỗi hồ sơ liên kết Auth UUID riêng, không liên kết khảo sát. Mục tiêu 10/15/20 và nhận xét nội bộ/công khai đã lưu. Auth users/identities tăng từ 1/1 lên 3/3; khảo sát 36, Admin 1, cấu hình 1 và `is_open=true` giữ nguyên; hash ba bảng V1 không đổi. Đăng nhập, đổi/cấp lại mật khẩu, khóa/mở và RLS A/B còn chờ vì bộ kiểm duyệt quyền từ chối nhập credential vào UI. |
 | Backup/restore dữ liệu giả CI | [CI #21](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48369505035) đạt: Supabase Local dump/restore dữ liệu giả vào database riêng, hash dữ liệu và metadata khớp. Guard từ chối database sai tên và giữ bảng cũ. |
 | Học liệu A3 draft | 10 đáp án và 4 bài tập đạt kiểm tra điều kiện/giá trị biên độc lập; 10 câu q1–q10 đã nghỉ hưu do lộ đáp án trong Git công khai, chưa duyệt xuất bản |
 | Học liệu A1 draft | 8 câu trắc nghiệm và 3 bài tập/lời giải đạt script kiểm chứng độc lập; giữ local ngoài Git, chờ giáo viên duyệt |
 
-Các phép thử tích hợp được triển khai trong tests/local-supabase.test.ts và workflow .github/workflows/k12-local-integration.yml với dữ liệu giả. [CI commit `c012dd5`](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48485845686) xanh. Sau deploy, `npm run test:live-api` đạt và số hàng Auth/Admin/khảo sát/cài đặt giữ 1/1/1/36/1; khảo sát mở. Còn cần Admin đăng nhập để tạo tối đa hai tài khoản giả và xác minh phân quyền Production. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md).
+Các phép thử tích hợp được triển khai trong tests/local-supabase.test.ts và workflow .github/workflows/k12-local-integration.yml với dữ liệu giả. [CI commit `c012dd5`](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48485845686) xanh. Sau khi tạo hai tài khoản giả, `npm run test:live-api` vẫn đạt; hash khảo sát/Admin/cấu hình giữ nguyên. Còn cần giáo viên trực tiếp thao tác credential thử rồi kiểm tra phân quyền Production. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md).

@@ -1,6 +1,6 @@
 # K12 V2: tài khoản học sinh bằng username
 
-**Cập nhật:** 10/12/2026. **Trạng thái:** ba migration V2 đã áp dụng trên Supabase K12 Production; `main=c012dd5` và Vercel Production V2 đã `READY`. Kiểm thử có phiên Admin/học sinh giả còn chờ. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md) và [báo cáo migration](./V2_PRODUCTION_MIGRATION_REPORT.md).
+**Cập nhật:** 10/12/2026. **Trạng thái:** ba migration V2 đã áp dụng trên Supabase K12 Production; `main=c012dd5` và Vercel Production V2 đã `READY`. Admin đã tạo hai tài khoản giả qua Function; kiểm thử đăng nhập/phân quyền còn chờ. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md) và [báo cáo migration](./V2_PRODUCTION_MIGRATION_REPORT.md).
 
 ## Xác minh môi trường thực ngày 09/12
 
@@ -39,4 +39,4 @@ Không cấu hình `SUPABASE_SECRET_KEY` Production trong Vercel Preview để k
 4. Sau khi được phép dùng dữ liệu thử, tạo hai tài khoản học sinh **giả** bằng Admin để smoke test đăng nhập, đổi/cấp lại mật khẩu, khóa/mở, cô lập A/B và không tự sửa điểm/xem đáp án sớm. Ghi lại kết quả rồi thu hồi dữ liệu thử theo quy trình được duyệt.
 5. Nếu Function/UI lỗi, rollback Vercel về commit V1 trước đó. Giữ các bảng/cột V2 bổ sung và tạm ngừng tạo tài khoản; **không xóa bảng hoặc đảo migration bằng lệnh DROP**. Không restore đè Production khi có khảo sát mới. K11 không nằm trong bất kỳ bước nào.
 
-Rủi ro còn lại **sau Vercel deploy**: Preview không có Supabase tách biệt; chưa thử POST Function bằng token Admin trên Production, chưa tạo hai học sinh giả để kiểm tra cô lập RLS, và chưa đối chiếu giới hạn tần suất đăng nhập. Trình duyệt kiểm thử hiện yêu cầu Admin đăng nhập. Không cấu hình secret Production cho Preview để bỏ qua các cổng này.
+Rủi ro còn lại **sau Vercel deploy**: Preview không có Supabase tách biệt; POST tạo tài khoản bằng token Admin đạt nhưng đăng nhập, đổi/cấp lại mật khẩu và cô lập RLS A/B chưa được xác minh trên Production. Bộ kiểm duyệt quyền từ chối nhập credential thử qua UI; giáo viên cần thao tác trực tiếp. Chưa đối chiếu giới hạn tần suất đăng nhập. Không cấu hình secret Production cho Preview để bỏ qua các cổng này.

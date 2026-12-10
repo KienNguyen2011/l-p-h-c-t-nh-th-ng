@@ -1,6 +1,6 @@
 # Trạng thái dự án K12
 
-**10/12/2026.** K12 V2 đã merge fast-forward vào `main` tại `c012dd5` và Vercel Production đã `READY`. Ba migration V2 đã áp dụng từ trước; khảo sát V1 và dữ liệu Admin/Auth được giữ nguyên. Kiểm thử cần đăng nhập Admin và hai học sinh giả vẫn đang chờ, nên chưa kết luận V2 ổn định. K11 không bị tác động. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md) và [báo cáo migration](./V2_PRODUCTION_MIGRATION_REPORT.md).
+**10/12/2026.** K12 V2 đã merge fast-forward vào `main` tại `c012dd5` và Vercel Production đã `READY`. Ba migration V2 đã áp dụng từ trước; 36 khảo sát V1 và Admin được giữ nguyên. Admin đã tạo hai tài khoản giả qua Function Production; đăng nhập và phân quyền học sinh vẫn cần kiểm thử, nên chưa kết luận V2 ổn định. K11 không bị tác động. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md) và [báo cáo migration](./V2_PRODUCTION_MIGRATION_REPORT.md).
 
 ## Đã làm
 
@@ -20,10 +20,10 @@
 
 ## Còn cần xác nhận
 
-- Sau phê duyệt, `main` và feature cùng trỏ `c012dd5`; [CI](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48485845686) xanh. Production deployment `dpl_8cvNR1thNpXvhBHZiUGLLovSo2eg` `READY`; route V2 và hai Function đã qua smoke không token. Vercel có đủ hai biến server chỉ Production. Khảo sát vẫn mở, 36 bản ghi và một tài khoản Admin/Auth không đổi. Cần phiên Admin để thử POST tạo tối đa hai `TEST_K12_V2`; chưa có ID dữ liệu thử. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md).
+- `main=c012dd5`; [CI](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48485845686) xanh. Production deployment `dpl_8cvNR1thNpXvhBHZiUGLLovSo2eg` `READY`; route V2 và hai Function đã qua smoke không token. Admin đã tạo `TEST_K12_V2_A/B` qua POST thật; hồ sơ/nhận xét/mục tiêu có ID trong [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md). Khảo sát vẫn mở, 36 bản ghi và một Admin không đổi; Auth tăng từ 1 lên 3 đúng hai tài khoản giả. Cần kiểm thử mật khẩu, khóa/mở và RLS A/B.
 
 - Workflow [Supabase Local #3](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48241816543) trên commit `28908c4` đã đạt: migration thật, GoTrue Auth, Function, đổi/cấp lại mật khẩu, RLS A/B và giữ khảo sát V1. Bản vá nonce đã giải quyết lỗi workflow #1 và #2.
-- Preview feature có Vercel Authentication; POST trên Preview chưa qua lớp này. Production đã phục vụ V2 nhưng POST với token Admin và đăng nhập GoTrue bằng tài khoản thật chưa được thử trong lượt hiện tại. Học liệu vẫn là draft.
+- Preview feature có Vercel Authentication; POST trên Preview chưa qua lớp này. Production đã phục vụ V2 và POST tạo tài khoản bằng token Admin đạt; đăng nhập/đổi mật khẩu của hai tài khoản giả còn chờ thao tác credential trực tiếp. Học liệu vẫn là draft.
 - Học liệu draft cần giáo viên kiểm duyệt trước khi xuất bản.
 
 Xem [kiến trúc/triển khai](./USERNAME_AUTH_AND_DEPLOYMENT.md), [kiểm thử](./TEST_REPORT.md), [bảo mật](./SECURITY_REVIEW.md) và [nguồn học liệu](./CONTENT_SOURCES.md).

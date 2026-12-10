@@ -1,6 +1,6 @@
 # Cổng triển khai K12 V2
 
-**Ngày 10/12/2026. Ba migration K12 V2 Production, merge `main` và deploy Vercel đã hoàn thành theo phê duyệt.** Smoke test có phiên Admin và hai học sinh giả còn chờ, nên chưa xác nhận V2 ổn định. Chỉ áp dụng cho Supabase project `aefwauddlaywblmnthhg`, Vercel project `lophoctadao/l-p-h-c-t-nh-th-ng-dufb` và repository K12. Không có bước nào dành cho K11. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md) và [báo cáo từng migration](./V2_PRODUCTION_MIGRATION_REPORT.md).
+**Ngày 10/12/2026. Ba migration K12 V2 Production, merge `main` và deploy Vercel đã hoàn thành theo phê duyệt.** Smoke test tạo hai tài khoản giả bằng Admin đạt; đăng nhập/phân quyền học sinh còn chờ, nên chưa xác nhận V2 ổn định. Chỉ áp dụng cho Supabase project `aefwauddlaywblmnthhg`, Vercel project `lophoctadao/l-p-h-c-t-nh-th-ng-dufb` và repository K12. Không có bước nào dành cho K11. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md) và [báo cáo từng migration](./V2_PRODUCTION_MIGRATION_REPORT.md).
 
 ## Bằng chứng migration đã hoàn thành
 
@@ -12,7 +12,7 @@
 
 ## Thứ tự phát hành đã phê duyệt và trạng thái
 
-Các bước 1–3 dưới đây đã hoàn thành ngày 10/12. Bước 4 còn chờ giáo viên đăng nhập Admin để chạy smoke test Production; chưa có tài khoản giả nào được tạo.
+Các bước 1–3 dưới đây đã hoàn thành ngày 10/12. Bước 4 đã tạo tối đa hai tài khoản giả; các phần kiểm thử cần credential và RLS A/B còn chờ. ID thử nằm trong báo cáo phát hành.
 
 1. Chốt feature HEAD và CI xanh; kiểm tra lại GitHub `main`, Vercel Production deployment, đúng project và các biến môi trường theo scope mà không mở giá trị secret trong log/chat.
 2. Đặt `SUPABASE_URL=https://aefwauddlaywblmnthhg.supabase.co` và `SUPABASE_SECRET_KEY` là **secret API key** của đúng project K12 (khác mật khẩu database), chỉ ở scope **Production** của Vercel project; lưu key ở loại Secret và nhập trực tiếp trong Dashboard, không đưa vào chat/Git. Giữ hai biến frontend publishable hiện có. Không gắn secret Production vào Preview.
@@ -34,5 +34,5 @@ Các bước 1–3 dưới đây đã hoàn thành ngày 10/12. Bước 4 còn c
 ## Rủi ro đang mở
 
 - Bước database Production đã hoàn thành; bản backup mới và bằng chứng hash vẫn được giữ local. Không khôi phục đè Production.
-- Preview có Vercel Authentication và không có Supabase Preview riêng. Production đã xác minh GET và POST không token ở Functions; POST với token Admin và phân quyền hai học sinh giả vẫn cần thử thực tế.
-- Trình duyệt kiểm thử Production yêu cầu đăng nhập Admin; chưa có phiên để tạo học sinh giả. Khảo sát V1 vẫn mở và kiểm tra RLS API công khai đạt.
+- Preview có Vercel Authentication và không có Supabase Preview riêng. Production đã xác minh GET, POST không token và POST tạo tài khoản bằng token Admin; phân quyền hai học sinh giả vẫn cần thử thực tế.
+- Khảo sát V1 vẫn mở, 36 bản ghi và hash không đổi; kiểm tra RLS API công khai đạt. Bộ kiểm duyệt quyền từ chối nhập mật khẩu thử vào UI, nên giáo viên phải thao tác credential trực tiếp để hoàn thành phần còn lại.
