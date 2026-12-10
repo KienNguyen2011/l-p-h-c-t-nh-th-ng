@@ -1,6 +1,6 @@
 # Trạng thái dự án K12
 
-**10/12/2026.** Nhánh làm việc: feature/student-management-v2. Ba migration V2 đã được áp dụng trên Supabase K12 Production sau phê duyệt; GitHub `main` còn ở V1 `eac8d69`. Chưa merge hoặc deploy Vercel Production. K11 không bị tác động. Xem [báo cáo migration](./V2_PRODUCTION_MIGRATION_REPORT.md).
+**10/12/2026.** K12 V2 đã merge fast-forward vào `main` tại `c012dd5` và Vercel Production đã `READY`. Ba migration V2 đã áp dụng từ trước; khảo sát V1 và dữ liệu Admin/Auth được giữ nguyên. Kiểm thử cần đăng nhập Admin và hai học sinh giả vẫn đang chờ, nên chưa kết luận V2 ổn định. K11 không bị tác động. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md) và [báo cáo migration](./V2_PRODUCTION_MIGRATION_REPORT.md).
 
 ## Đã làm
 
@@ -20,9 +20,10 @@
 
 ## Còn cần xác nhận
 
+- Sau phê duyệt, `main` và feature cùng trỏ `c012dd5`; [CI](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48485845686) xanh. Production deployment `dpl_8cvNR1thNpXvhBHZiUGLLovSo2eg` `READY`; route V2 và hai Function đã qua smoke không token. Vercel có đủ hai biến server chỉ Production. Khảo sát vẫn mở, 36 bản ghi và một tài khoản Admin/Auth không đổi. Cần phiên Admin để thử POST tạo tối đa hai `TEST_K12_V2`; chưa có ID dữ liệu thử. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md).
+
 - Workflow [Supabase Local #3](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48241816543) trên commit `28908c4` đã đạt: migration thật, GoTrue Auth, Function, đổi/cấp lại mật khẩu, RLS A/B và giữ khảo sát V1. Bản vá nonce đã giải quyết lỗi workflow #1 và #2.
-- Kết nối Vercel xác nhận đúng project `lophoctadao/l-p-h-c-t-nh-th-ng-dufb`: Production deployment V1 `eac8d69` và Preview feature đều `READY`. Scope Production chỉ có hai biến `VITE_SUPABASE_*`; **thiếu `SUPABASE_URL` và `SUPABASE_SECRET_KEY` cho Functions**. Function GET đã hoạt động trên Preview cũ; POST trên Preview chưa qua lớp Vercel Authentication. Không dùng secret Production ở Preview.
-- Cần cấu hình hai biến Function server ở scope Production, chốt HEAD có CI xanh và xin phê duyệt merge `main`/deploy riêng. Chưa thử POST Function trên cloud hoặc đăng nhập Admin qua GoTrue với dữ liệu thật sau migration. Học liệu vẫn là draft.
+- Preview feature có Vercel Authentication; POST trên Preview chưa qua lớp này. Production đã phục vụ V2 nhưng POST với token Admin và đăng nhập GoTrue bằng tài khoản thật chưa được thử trong lượt hiện tại. Học liệu vẫn là draft.
 - Học liệu draft cần giáo viên kiểm duyệt trước khi xuất bản.
 
 Xem [kiến trúc/triển khai](./USERNAME_AUTH_AND_DEPLOYMENT.md), [kiểm thử](./TEST_REPORT.md), [bảo mật](./SECURITY_REVIEW.md) và [nguồn học liệu](./CONTENT_SOURCES.md).
