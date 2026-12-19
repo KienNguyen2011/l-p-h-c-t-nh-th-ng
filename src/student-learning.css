@@ -7,6 +7,10 @@
 .learning-item-list li button[aria-current="true"] { border-color: #7970df; background: #f0eeff; }
 .learning-item-list li button:disabled { opacity: .6; cursor: progress; }
 .learning-item-list small { display: block; color: #7c8098; font-size: 12px; font-weight: 500; margin-top: 4px; }
+.learning-lesson-status { background: #f4f2ff; color: #4c4890; border-radius: 10px; padding: 9px 12px; font-size: 13px; }
+.learning-lesson-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.learning-lesson-actions button { background: #fff; border: 1px solid #7770cf; color: #5752a9; border-radius: 10px; padding: 9px 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.learning-lesson-actions button:disabled { opacity: .6; cursor: progress; }
 .student-lesson-body { line-height: 1.7; color: #414463; overflow-wrap: anywhere; }
 .student-lesson-body h3, .student-lesson-body h4 { color: #343658; margin: 23px 0 6px; }
 .student-lesson-body p { white-space: pre-wrap; }

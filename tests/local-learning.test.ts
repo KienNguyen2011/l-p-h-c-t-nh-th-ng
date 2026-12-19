@@ -91,6 +91,15 @@ test('Supabase Local V3: duyệt học liệu, đáp án riêng, chấm điểm 
   assert.ifError((await teacher.from('learning_lessons').update({ status: 'published' }).eq('id', lesson!.id)).error)
   assert.ifError((await teacher.from('learning_flashcards').update({ status: 'published' }).eq('id', card!.id)).error)
   assert.equal((await a.student.from('learning_lessons').select('id').eq('id', lesson!.id)).data?.length, 1)
+  assert.equal((await a.student.from('lesson_progress').select('lesson_id')).data?.length, 0)
+  assert.ok((await a.student.rpc('set_lesson_progress', { p_lesson_id: lesson!.id, p_status: 'completed' })).error)
+  assert.ifError((await a.student.rpc('set_lesson_progress', { p_lesson_id: lesson!.id, p_status: 'in_progress' })).error)
+  assert.equal((await a.student.from('lesson_progress').select('status').eq('lesson_id', lesson!.id).single()).data?.status, 'in_progress')
+  assert.equal((await b.student.from('lesson_progress').select('lesson_id')).data?.length, 0)
+  assert.ok((await a.student.from('lesson_progress').update({ status: 'completed' }).eq('lesson_id', lesson!.id)).error)
+  assert.ifError((await a.student.rpc('set_lesson_progress', { p_lesson_id: lesson!.id, p_status: 'completed' })).error)
+  assert.ifError((await a.student.rpc('set_lesson_progress', { p_lesson_id: lesson!.id, p_status: 'review' })).error)
+  assert.equal((await a.student.from('lesson_progress').select('status').eq('lesson_id', lesson!.id).single()).data?.status, 'review')
   assert.ifError((await a.student.rpc('review_flashcard', {
     p_card_id: card!.id, p_level: 'review',
   })).error)
@@ -192,5 +201,7 @@ test('Supabase Local V3: duyệt học liệu, đáp án riêng, chấm điểm 
   assert.equal((await a.student.from('learning_topics').select('id')).data?.length, 0)
   assert.equal((await a.student.from('learning_attempts').select('id')).data?.length, 0)
   assert.equal((await a.student.from('learning_exercise_submissions').select('id')).data?.length, 0)
+  assert.equal((await a.student.from('lesson_progress').select('lesson_id')).data?.length, 0)
   assert.ok((await a.student.rpc('start_learning_quiz', { p_quiz_id: quiz!.id })).error)
+  assert.ok((await a.student.rpc('set_lesson_progress', { p_lesson_id: lesson!.id, p_status: 'completed' })).error)
 })

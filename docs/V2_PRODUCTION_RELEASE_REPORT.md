@@ -2,6 +2,8 @@
 
 **Ngày 10/12/2026. Trạng thái: mã V2 đã phát hành; tạo tài khoản bằng Admin đạt, kiểm thử phiên học sinh chưa hoàn thành.** Chỉ áp dụng cho K12: GitHub `KienNguyen2011/l-p-h-c-t-nh-th-ng`, Supabase `aefwauddlaywblmnthhg`, Vercel `lophoctadao/l-p-h-c-t-nh-th-ng-dufb`. Không thao tác K11 hoặc migration V3.
 
+**Bổ sung 19/12/2026:** các số Auth=3/hồ sơ=2 bên dưới là mốc ngay sau smoke test 10/12, không phải tổng hiện thời. Kiểm tra chỉ đọc mới thấy 26 Auth user và 25 hồ sơ, tất cả Auth học sinh có hồ sơ; 22 hồ sơ liên kết khảo sát. Khảo sát=36, Admin=1, cấu hình=1 vẫn mở và hash ba bảng cũ không đổi. Hai hồ sơ `TEST_K12_V2_A/B` vẫn `pending`, cần đổi mật khẩu lần đầu; chưa kiểm thử RLS Production bằng phiên hai em. Chưa xóa dữ liệu thử hoặc thay đổi tài khoản thật. Xem [trạng thái mới](./PROJECT_STATUS.md).
+
 ## Kiểm tra và triển khai
 
 - GitHub `main` và `feature/student-management-v2` đều trỏ tới commit đã duyệt `c012dd58a367f7c9730ebfd5ee6b573acff0d34c`. Main được fast-forward từ `eac8d69`, không force push. [CI của đúng commit](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48485845686) kết thúc `success`.

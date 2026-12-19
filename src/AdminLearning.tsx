@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { LessonBody } from './components/MathText'
 import AdminExercises from './AdminExercises'
 import AdminExerciseGrading from './AdminExerciseGrading'
+import AdminLearningImport from './AdminLearningImport'
 import { requireSupabase } from './lib/supabase'
 import { listStudentProfiles, type StudentProfileRow } from './lib/student-api'
 import type { LearningFlashcard, LearningLesson, LearningQuestion, LearningQuiz, LearningTopic } from './lib/learning-api'
@@ -18,7 +19,7 @@ type QuizItem = { quiz_id: string; question_id: string; position: number }
 type Assignment = { id: string; profile_id: string; quiz_id: string; due_at: string | null; teacher_note: string }
 type Catalog = { topics: Topic[]; lessons: Lesson[]; cards: Card[]; questions: Question[];
   keys: Key[]; quizzes: Quiz[]; quizItems: QuizItem[]; assignments: Assignment[]; profiles: StudentProfileRow[] }
-type Tab = 'topics' | 'lessons' | 'cards' | 'questions' | 'quizzes' | 'exercises' | 'assignments' | 'grading'
+type Tab = 'topics' | 'lessons' | 'cards' | 'questions' | 'quizzes' | 'exercises' | 'assignments' | 'grading' | 'import'
 
 async function loadCatalog(): Promise<Catalog> {
   const client = requireSupabase()
@@ -81,6 +82,8 @@ export default function AdminLearning() {
   const [quizMinutes, setQuizMinutes] = useState<10 | 15 | 20>(10)
   const [quizQuestionIds, setQuizQuestionIds] = useState<string[]>([])
   const [assignmentProfile, setAssignmentProfile] = useState('')
+  const [assignmentAudience, setAssignmentAudience] = useState<'one' | 'group' | 'all'>('one')
+  const [assignmentGroup, setAssignmentGroup] = useState<string[]>([])
   const [assignmentQuiz, setAssignmentQuiz] = useState('')
   const [assignmentDue, setAssignmentDue] = useState('')
   const [assignmentNote, setAssignmentNote] = useState('')
@@ -157,12 +160,13 @@ export default function AdminLearning() {
     {error && <div className="v2-message v2-message-error" role="alert">{error}</div>}
     {notice && <div className="v2-message" role="status">{notice}</div>}
     <div className="admin-learning-tabs" role="tablist" aria-label="Quản lý học liệu">
-      {([['topics', 'Chuyên đề'], ['lessons', 'Bài giảng'], ['cards', 'Flashcard'], ['questions', 'Câu hỏi'], ['quizzes', 'Trắc nghiệm'], ['exercises', 'Bài tập'], ['assignments', 'Giao bài'], ['grading', 'Chấm bài']] as const).map(([id, label]) =>
+      {([['topics', 'Chuyên đề'], ['lessons', 'Bài giảng'], ['cards', 'Flashcard'], ['questions', 'Câu hỏi'], ['quizzes', 'Trắc nghiệm'], ['exercises', 'Bài tập'], ['assignments', 'Giao bài'], ['grading', 'Chấm bài'], ['import', 'Nhập JSON']] as const).map(([id, label]) =>
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setError(''); setNotice('') }}>{label}</button>)}
     </div>
 
     {tab === 'exercises' && <AdminExercises />}
     {tab === 'grading' && <AdminExerciseGrading />}
+    {tab === 'import' && <AdminLearningImport onSaved={reload} />}
 
     {tab === 'topics' && <div className="admin-learning-grid"><section className="v2-panel"><h2>Tạo chuyên đề nháp</h2>
       <form className="v2-stack-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void run(async () => {
@@ -261,15 +265,32 @@ export default function AdminLearning() {
 
     {tab === 'assignments' && <div className="admin-learning-grid"><section className="v2-panel"><h2>Giao bài cho học sinh</h2>
       <form className="v2-stack-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void run(async () => {
-        const { data: userData } = await requireSupabase().auth.getUser()
-        check((await requireSupabase().from('learning_assignments').insert({
-          profile_id: assignmentProfile, quiz_id: assignmentQuiz,
+        const client = requireSupabase()
+        const activeIds = new Set(catalog.profiles.filter((profile) => profile.status === 'active').map((profile) => profile.id))
+        const requested = assignmentAudience === 'all' ? [...activeIds]
+          : assignmentAudience === 'group' ? assignmentGroup : [assignmentProfile]
+        const recipients = [...new Set(requested)].filter((id) => activeIds.has(id))
+        if (!recipients.length) throw new Error('Chọn ít nhất một học sinh đang hoạt động.')
+        const remaining = recipients.filter((id) => !catalog.assignments.some((item) => item.profile_id === id && item.quiz_id === assignmentQuiz))
+        if (!remaining.length) throw new Error('Bài này đã được giao cho tất cả học sinh đã chọn.')
+        const { data: userData } = await client.auth.getUser()
+        check((await client.from('learning_assignments').insert(remaining.map((profileId) => ({
+          profile_id: profileId, quiz_id: assignmentQuiz,
           due_at: assignmentDue ? new Date(assignmentDue).toISOString() : null,
           teacher_note: assignmentNote.trim(), created_by: userData.user?.id ?? null,
-        })).error)
+        })))).error)
         setAssignmentNote(''); setAssignmentDue('')
       }, 'Đã giao bài; học sinh sẽ thấy trong góc học tập.') }}>
-        <label>Học sinh<select required value={assignmentProfile} onChange={(event) => setAssignmentProfile(event.target.value)}><option value="">Chọn học sinh</option>{catalog.profiles.filter((profile) => profile.status === 'active').map((profile) => <option key={profile.id} value={profile.id}>{profile.student_code} · {profile.nickname}</option>)}</select></label>
+        <label>Giao cho<select value={assignmentAudience} onChange={(event) => setAssignmentAudience(event.target.value as typeof assignmentAudience)}>
+          <option value="one">Một học sinh</option><option value="group">Một nhóm</option><option value="all">Toàn bộ lớp đang hoạt động</option>
+        </select></label>
+        {assignmentAudience === 'one' && <label>Học sinh<select required value={assignmentProfile} onChange={(event) => setAssignmentProfile(event.target.value)}><option value="">Chọn học sinh</option>{catalog.profiles.filter((profile) => profile.status === 'active').map((profile) => <option key={profile.id} value={profile.id}>{profile.student_code} · {profile.nickname}</option>)}</select></label>}
+        {assignmentAudience === 'group' && <fieldset className="admin-learning-choices"><legend>Chọn học sinh trong nhóm</legend>
+          {catalog.profiles.filter((profile) => profile.status === 'active').map((profile) => <label key={profile.id}>
+            <input type="checkbox" checked={assignmentGroup.includes(profile.id)} onChange={(event) => setAssignmentGroup((current) =>
+              event.target.checked ? [...current, profile.id] : current.filter((id) => id !== profile.id))} /> {profile.student_code} · {profile.nickname}
+          </label>)}</fieldset>}
+        {assignmentAudience === 'all' && <p>Sẽ giao cho {catalog.profiles.filter((profile) => profile.status === 'active').length} học sinh đang hoạt động; bài đã giao trước đó được giữ nguyên.</p>}
         <label>Bài luyện tập đã duyệt<select required value={assignmentQuiz} onChange={(event) => setAssignmentQuiz(event.target.value)}><option value="">Chọn bài</option>{catalog.quizzes.filter((quiz) => quiz.status === 'published').map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.title} · {quiz.recommended_minutes} phút</option>)}</select></label>
         <label>Hạn gợi ý (có thể bỏ trống)<input type="datetime-local" value={assignmentDue} onChange={(event) => setAssignmentDue(event.target.value)} /></label>
         <label>Lời nhắn của anh<textarea value={assignmentNote} onChange={(event) => setAssignmentNote(event.target.value)} /></label>

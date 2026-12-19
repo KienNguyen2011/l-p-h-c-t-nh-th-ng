@@ -2,6 +2,7 @@ import { requireSupabase } from './supabase'
 
 export interface LearningTopic { id: string; code: string; title: string; summary: string; prerequisites: string[]; sort_order: number }
 export interface LearningLesson { id: string; topic_id: string; title: string; summary: string; body: string; estimated_minutes: number; sort_order: number }
+export interface LessonProgress { profile_id: string; lesson_id: string; status: 'in_progress' | 'completed' | 'review'; started_at: string; completed_at: string | null; updated_at: string }
 export interface LearningFlashcard { id: string; lesson_id: string; front: string; back: string; sort_order: number }
 export interface LearningExercise { id: string; lesson_id: string; title: string; problem: string; difficulty: 'CB' | 'TH' | 'VD' | 'NC' }
 export interface ExerciseSubmission { id: string; profile_id: string; exercise_id: string; answer_text: string; submitted_at: string; score: number | null; teacher_feedback: string | null }
@@ -18,9 +19,10 @@ export interface QuizResult { score: number; correct: number; total: number; alr
 
 export async function getLearningCatalog(profileId: string) {
   const client = requireSupabase()
-  const [topics, lessons, cards, exercises, exerciseSubmissions, quizzes, assignments, attempts, mistakes, cardReviews] = await Promise.all([
+  const [topics, lessons, lessonProgress, cards, exercises, exerciseSubmissions, quizzes, assignments, attempts, mistakes, cardReviews] = await Promise.all([
     client.from('learning_topics').select('id,code,title,summary,prerequisites,sort_order').order('sort_order').order('code'),
     client.from('learning_lessons').select('id,topic_id,title,summary,body,estimated_minutes,sort_order').order('sort_order'),
+    client.from('lesson_progress').select('profile_id,lesson_id,status,started_at,completed_at,updated_at').eq('profile_id', profileId),
     client.from('learning_flashcards').select('id,lesson_id,front,back,sort_order').order('sort_order'),
     client.from('learning_exercises').select('id,lesson_id,title,problem,difficulty').order('created_at'),
     client.from('learning_exercise_submissions').select('id,profile_id,exercise_id,answer_text,submitted_at,score,teacher_feedback').eq('profile_id', profileId).order('submitted_at', { ascending: false }),
@@ -30,12 +32,13 @@ export async function getLearningCatalog(profileId: string) {
     client.from('student_mistakes').select('profile_id,question_id,wrong_count,next_review_at,improved_at').eq('profile_id', profileId),
     client.from('flashcard_reviews').select('card_id,recall_level,next_review_at,review_count').eq('profile_id', profileId),
   ])
-  for (const response of [topics, lessons, cards, exercises, exerciseSubmissions, quizzes, assignments, attempts, mistakes, cardReviews]) {
+  for (const response of [topics, lessons, lessonProgress, cards, exercises, exerciseSubmissions, quizzes, assignments, attempts, mistakes, cardReviews]) {
     if (response.error) throw response.error
   }
   return {
     topics: (topics.data ?? []) as LearningTopic[],
     lessons: (lessons.data ?? []) as LearningLesson[],
+    lessonProgress: (lessonProgress.data ?? []) as LessonProgress[],
     cards: (cards.data ?? []) as LearningFlashcard[],
     exercises: (exercises.data ?? []) as LearningExercise[],
     exerciseSubmissions: (exerciseSubmissions.data ?? []) as ExerciseSubmission[],
@@ -45,6 +48,11 @@ export async function getLearningCatalog(profileId: string) {
     mistakes: (mistakes.data ?? []) as StudentMistake[],
     cardReviews: (cardReviews.data ?? []) as FlashcardReview[],
   }
+}
+
+export async function setLessonProgress(lessonId: string, status: LessonProgress['status']) {
+  const { error } = await requireSupabase().rpc('set_lesson_progress', { p_lesson_id: lessonId, p_status: status })
+  if (error) throw error
 }
 
 export async function getQuizQuestions(quizId: string): Promise<LearningQuestion[]> {

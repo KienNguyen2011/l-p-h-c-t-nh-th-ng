@@ -59,6 +59,7 @@ try {
   phase = 'V3 migration'
   await db.exec(await sql('../supabase/migrations/20261209000004_learning_platform.sql'))
   await db.exec(await sql('../supabase/migrations/20261209000005_learning_exercises.sql'))
+  await db.exec(await sql('../supabase/migrations/20261209000006_lesson_progress.sql'))
   const survey = await one(`insert into public.student_surveys
     (nickname,daily_study_minutes,math_score,available_days,schedule_undecided,weak_math_topics)
     values ('Học sinh khảo sát',15,6,array['thu-2'],false,array['Căn thức']) returning id`)
@@ -99,8 +100,22 @@ try {
     assert.ok((await one('select public.review_flashcard($1,$2) as next', [card.id, 'review'])).next)
     assert.equal((await one('select recall_level from public.flashcard_reviews')).recall_level, 'review')
   })
+  phase = 'lesson progress isolation'
+  await as('authenticated', studentA, sessionA, async () => {
+    assert.equal((await one('select count(*)::int as n from public.lesson_progress')).n, 0)
+    await reject(() => db.query("select public.set_lesson_progress($1,'completed')", [lesson.id]), '22023')
+    await db.query("select public.set_lesson_progress($1,'in_progress')", [lesson.id])
+    assert.equal((await one('select status from public.lesson_progress')).status, 'in_progress')
+    await db.query("select public.set_lesson_progress($1,'completed')", [lesson.id])
+    assert.ok((await one('select completed_at from public.lesson_progress')).completed_at)
+    await db.query("select public.set_lesson_progress($1,'review')", [lesson.id])
+    assert.equal((await one('select status from public.lesson_progress')).status, 'review')
+    await reject(() => db.query("update public.lesson_progress set status='completed'"), '42501')
+    await reject(() => db.query("select public.set_lesson_progress($1,'invalid')", [lesson.id]), '22023')
+  })
   await as('authenticated', studentB, sessionB, async () => {
     assert.equal((await one('select count(*)::int as n from public.flashcard_reviews')).n, 0)
+    assert.equal((await one('select count(*)::int as n from public.lesson_progress')).n, 0)
   })
 
   const question = await as('authenticated', admin, null, () =>
@@ -234,7 +249,9 @@ try {
     assert.equal((await one('select count(*)::int as n from public.learning_topics')).n, 0)
     assert.equal((await one('select count(*)::int as n from public.learning_attempts')).n, 0)
     assert.equal((await one('select count(*)::int as n from public.learning_exercise_submissions')).n, 0)
+    assert.equal((await one('select count(*)::int as n from public.lesson_progress')).n, 0)
     await reject(() => db.query('select public.start_learning_quiz($1)', [quiz.id]), '42501')
+    await reject(() => db.query("select public.set_lesson_progress($1,'completed')", [lesson.id]), '42501')
   })
   assert.equal((await one('select count(*)::int as n from public.student_surveys where id=$1', [survey.id])).n, 1)
   assert.equal((await one('select count(*)::int as n from public.student_profiles where id=$1', [profileB.id])).n, 1)

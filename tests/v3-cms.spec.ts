@@ -32,6 +32,13 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
     solution: 'Trừ 2 hai vế được 3x = 9; chia 3 được x = 3; thử 3·3 + 2 = 11.',
     source_note: 'Bài giả cho test.' }
   const published: string[] = []
+  const assigned: Array<{ profile_id: string; quiz_id: string }> = []
+  const students = [
+    { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', student_code: 'K12-TEST-1', nickname: 'Em Một', status: 'active' },
+    { id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', student_code: 'K12-TEST-2', nickname: 'Em Hai', status: 'active' },
+  ]
+  const quiz = { id: '99999999-9999-4999-8999-999999999999', topic_id: topicId,
+    title: 'Bài luyện nhóm', recommended_minutes: 10, status: 'published' }
   await page.route('**/mock-supabase/**', (route) => {
     const request = route.request()
     const key = `${request.method()} ${new URL(request.url()).pathname}`
@@ -43,12 +50,12 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
     if (key === 'GET /mock-supabase/rest/v1/survey_settings') return data({
       id: 1, is_open: false, closed_message: 'Đang đóng', updated_at: now,
     })
-    if (key === 'GET /mock-supabase/rest/v1/student_profiles') return data([], 200, { 'content-range': '*/0' })
+    if (key === 'GET /mock-supabase/rest/v1/student_profiles') return data(students, 200, { 'content-range': '0-1/2' })
     const table = key.replace('GET /mock-supabase/rest/v1/', '')
     const rows: Record<string, unknown[]> = {
       learning_topics: [topic], learning_lessons: [lesson], learning_flashcards: [],
       learning_questions: [question], learning_question_keys: [questionKey],
-      learning_quizzes: [], learning_quiz_items: [], learning_assignments: [],
+      learning_quizzes: [quiz], learning_quiz_items: [], learning_assignments: assigned,
       learning_exercises: [exercise], learning_exercise_keys: [exerciseKey],
     }
     if (request.method() === 'GET' && table in rows) return data(rows[table])
@@ -66,6 +73,10 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
     }
     if (key === 'POST /mock-supabase/rest/v1/learning_exercise_keys') {
       exerciseKey = { ...exerciseKey, ...request.postDataJSON() as typeof exerciseKey }
+      return data([])
+    }
+    if (key === 'POST /mock-supabase/rest/v1/learning_assignments') {
+      assigned.push(...request.postDataJSON() as typeof assigned)
       return data([])
     }
     if (key === 'POST /mock-supabase/rest/v1/rpc/admin_publish_question') {
@@ -118,4 +129,13 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
   await exerciseCheck.check()
   await publishExercise.click()
   await expect.poll(() => published).toEqual(['question', 'exercise'])
+
+  await page.getByRole('tab', { name: 'Giao bài' }).click()
+  await page.getByLabel('Giao cho').selectOption('group')
+  await page.getByRole('checkbox', { name: /K12-TEST-1/ }).check()
+  await page.getByRole('checkbox', { name: /K12-TEST-2/ }).check()
+  await page.getByLabel('Bài luyện tập đã duyệt').selectOption(quiz.id)
+  await page.getByRole('button', { name: 'Giao bài', exact: true }).click()
+  await expect.poll(() => assigned.map((item) => item.profile_id).sort()).toEqual(students.map((item) => item.id).sort())
+  expect(assigned.every((item) => item.quiz_id === quiz.id)).toBe(true)
 })

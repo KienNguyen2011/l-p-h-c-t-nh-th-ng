@@ -1,5 +1,11 @@
 # Báo cáo kiểm thử K12
 
+## Bổ sung 19/12/2026
+
+- Merge V2 vào nhánh V3 `03bc8ca` và [CI GitHub trên merge](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/50504994720) đạt. Với thay đổi V3 tiếp theo: `npm run build`, `npm run lint`, `npm run test:v3-db`, `npm run test:v2-api` (12/12), bốn bài test parser nhập JSON và Playwright **15/15** đạt trên máy. Playwright gồm giao bài cho nhóm, trạng thái bài học, lời giải sau nộp và màn 320px. CI Supabase Local của commit mới cần chạy để xác nhận migration 06 và RLS A/B thật.
+- Script kiểm chứng riêng cho A4, A6, A7 đạt; ba gói có 30 trắc nghiệm, 9 tự luận và 18 flashcard. Nội dung vẫn là draft local, chưa được giáo viên duyệt. Gói A3 có 10 câu lộ đáp án, không dùng trong kiểm tra.
+- Kiểm tra Production chỉ đọc: 36 khảo sát/1 Admin/1 cấu hình đang mở; 26 Auth user và 25 hồ sơ, tất cả Auth học sinh gắn hồ sơ. Hash khảo sát/Admin/cấu hình không đổi. `TEST_K12_V2_A/B` vẫn pending, `must_change_password=true`; chưa xác nhận đăng nhập/phân quyền A/B Production. Không tạo thêm hoặc dọn tài khoản trong lần này.
+
 **10/12/2026.** Ba migration V2 đã áp dụng trên đúng Supabase K12 Production. Mã V2 đã triển khai Vercel Production ở `c012dd5`; POST tạo hai tài khoản giả qua phiên Admin đạt, còn chờ kiểm thử đăng nhập/phân quyền học sinh. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md).
 
 | Kiểm tra | Kết quả |

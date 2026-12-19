@@ -4,8 +4,8 @@ import { learningPlanByMinutes } from './config/learning-plan.config'
 import { LessonBody, MathText } from './components/MathText'
 import {
   getExerciseReview, getLearningCatalog, getMistakeReview, getQuizQuestions, getQuizReview,
-  reviewFlashcard, startLearningQuiz, submitLearningExercise, submitLearningQuiz,
-  type ExerciseReview, type LearningQuestion, type MistakeReview, type QuizResult, type QuizReview,
+  reviewFlashcard, setLessonProgress, startLearningQuiz, submitLearningExercise, submitLearningQuiz,
+  type ExerciseReview, type LearningQuestion, type LessonProgress, type MistakeReview, type QuizResult, type QuizReview,
 } from './lib/learning-api'
 import type { StudentBundle } from './lib/student-api'
 import './student-learning.css'
@@ -16,6 +16,10 @@ type LearningTab = 'lessons' | 'flashcards' | 'exercises' | 'quizzes' | 'mistake
 function dateLabel(value: string | null) {
   if (!value) return 'Chưa có lịch'
   return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value))
+}
+
+const lessonStatusLabel: Record<LessonProgress['status'], string> = {
+  in_progress: 'Đang học', completed: 'Đã hoàn thành', review: 'Cần ôn lại',
 }
 
 function QuestionReview({ item, number }: { item: QuizReview; number: number }) {
@@ -65,6 +69,23 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
   const selectedExercise = lessonExercises.find((exercise) => exercise.id === exerciseId) ?? lessonExercises[0]
   const topicQuizzes = catalog?.quizzes.filter((quiz) => quiz.topic_id === selectedTopic?.id) ?? []
   const assignedQuizIds = new Set(catalog?.assignments.map((assignment) => assignment.quiz_id) ?? [])
+  const currentLessonProgress = catalog?.lessonProgress.find((item) => item.lesson_id === selectedLesson?.id)
+  const resumeProgress = catalog?.lessonProgress
+    .filter((item) => item.status === 'in_progress' || item.status === 'review')
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .find((item) => catalog.lessons.some((lesson) => lesson.id === item.lesson_id))
+
+  async function markLesson(nextLessonId: string, status: LessonProgress['status']) {
+    if (busy) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      await setLessonProgress(nextLessonId, status)
+      await reload()
+      setNotice(status === 'completed' ? 'Đã ghi nhận em học xong bài này. Đây chưa phải điểm kiểm tra.'
+        : status === 'review' ? 'Đã lưu bài cần ôn lại.' : 'Đã lưu bài em bắt đầu học.')
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa lưu được tiến độ bài học.') }
+    finally { setBusy(false) }
+  }
 
   async function beginQuiz(nextQuizId: string) {
     setBusy(true); setError(''); setNotice('')
@@ -146,6 +167,16 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
       <div className="student-plan"><div className="student-stat"><span>Lý thuyết</span><strong>{plan.theory} phút</strong></div><div className="student-stat"><span>Trắc nghiệm</span><strong>{plan.quiz} phút</strong></div><div className="student-stat"><span>Bài tập</span><strong>{plan.exercise} phút</strong></div><div className="student-stat"><span>Tổng kết</span><strong>{plan.review} phút</strong></div></div>
       <p>Đây là gợi ý, không phải đồng hồ bắt buộc. Thời gian mở trang không được tính là giờ học.</p>
     </section>
+    {resumeProgress && (() => {
+      const lesson = catalog.lessons.find((item) => item.id === resumeProgress.lesson_id)
+      if (!lesson) return null
+      return <section className="student-panel"><h2>{resumeProgress.status === 'review' ? 'Ôn lại bài đã đánh dấu' : 'Tiếp tục bài đang học'}</h2>
+        <button className="learning-primary" type="button" onClick={() => {
+          setTab('lessons'); setTopicId(lesson.topic_id); setLessonId(lesson.id)
+          requestAnimationFrame(() => document.getElementById('learning-lessons')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+        }}>
+          {lesson.title} · {lessonStatusLabel[resumeProgress.status]} →</button></section>
+    })()}
     {catalog.assignments.some((assignment) => catalog.quizzes.some((quiz) => quiz.id === assignment.quiz_id)) &&
       <section className="student-panel"><h2>Bài anh giao</h2><ul className="learning-item-list">
         {catalog.assignments.map((assignment) => {
@@ -169,15 +200,24 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
           onClick={() => { setTopicId(topic.id); setLessonId(''); setCardId(''); setCardFlipped(false); setExerciseId(''); setExerciseReview(null); setQuizId(''); setAttemptId(''); setResult(null) }}>
           <strong>{topic.code}</strong> {topic.title}</button>)}</div>}
 
-      {tab === 'lessons' && <div className="student-grid"><section className="student-panel">
+      {tab === 'lessons' && <div className="student-grid" id="learning-lessons"><section className="student-panel">
         <h2>{selectedTopic?.title}</h2><p>{selectedTopic?.summary}</p>
         {topicLessons.length ? <ul className="learning-item-list">{topicLessons.map((lesson) =>
           <li key={lesson.id}><button type="button" aria-current={selectedLesson?.id === lesson.id ? 'true' : undefined}
-            onClick={() => { setLessonId(lesson.id); setExerciseId(''); setExerciseReview(null) }}>{lesson.title}<small>{lesson.estimated_minutes} phút · Bài học</small></button></li>)}</ul>
+            onClick={() => { setLessonId(lesson.id); setExerciseId(''); setExerciseReview(null) }}>{lesson.title}<small>{lesson.estimated_minutes} phút · {(() => {
+              const progress = catalog.lessonProgress.find((item) => item.lesson_id === lesson.id)
+              return progress ? lessonStatusLabel[progress.status] : 'Chưa học'
+            })()}</small></button></li>)}</ul>
           : <p>Chuyên đề này chưa có bài học được duyệt.</p>}
       </section><section className="student-panel">{selectedLesson ? <>
         <span className="student-kicker">BÀI HỌC</span><h2>{selectedLesson.title}</h2><p>{selectedLesson.summary}</p>
+        <p className="learning-lesson-status">Trạng thái: {currentLessonProgress ? lessonStatusLabel[currentLessonProgress.status] : 'Chưa học'}. Em tự đánh dấu sau khi học; đây không phải điểm.</p>
         <LessonBody body={selectedLesson.body} />
+        <div className="learning-lesson-actions">
+          {currentLessonProgress?.status !== 'in_progress' && <button type="button" disabled={busy} onClick={() => void markLesson(selectedLesson.id, 'in_progress')}>{currentLessonProgress ? 'Học lại' : 'Bắt đầu học'}</button>}
+          {currentLessonProgress && currentLessonProgress.status !== 'completed' && <button type="button" disabled={busy} onClick={() => void markLesson(selectedLesson.id, 'completed')}>Đánh dấu đã học</button>}
+          {currentLessonProgress && currentLessonProgress.status !== 'review' && <button type="button" disabled={busy} onClick={() => void markLesson(selectedLesson.id, 'review')}>Cần ôn lại</button>}
+        </div>
         {lessonCards.length > 0 && <button className="learning-primary" type="button" onClick={() => setTab('flashcards')}>Ôn bằng flashcard →</button>}
         {lessonExercises.length > 0 && <button className="learning-primary" type="button" onClick={() => setTab('exercises')}>Làm bài tập →</button>}
       </> : <p>Chọn bài học để bắt đầu nhé.</p>}</section></div>}

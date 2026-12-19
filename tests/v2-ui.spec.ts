@@ -34,6 +34,7 @@ async function mockStudent(page: Page, initialState: 'active' | 'change_password
   let state: 'active' | 'change_password' | 'blocked' = initialState
   let quizSubmitted = false
   let exerciseSubmitted = false
+  let lessonStatus: 'in_progress' | 'completed' | 'review' | null = null
   let submittedAnswers: Record<string, number> | null = null
   const tokenBodies: Record<string, unknown>[] = []
   await page.route('**/mock-supabase/**', (route) => {
@@ -72,6 +73,14 @@ async function mockStudent(page: Page, initialState: 'active' | 'change_password
       const quiz = { id: '88888888-8888-4888-8888-888888888888', topic_id: topic.id, title: 'Luyện nhanh A1', recommended_minutes: 10 }
       if (key === 'GET /mock-supabase/rest/v1/learning_topics') return data([topic])
       if (key === 'GET /mock-supabase/rest/v1/learning_lessons') return data([lesson])
+      if (key === 'GET /mock-supabase/rest/v1/lesson_progress') return data(lessonStatus ? [{
+        profile_id: profileId, lesson_id: lesson.id, status: lessonStatus,
+        started_at: now, completed_at: lessonStatus === 'completed' ? now : null, updated_at: now,
+      }] : [])
+      if (key === 'POST /mock-supabase/rest/v1/rpc/set_lesson_progress') {
+        lessonStatus = (request.postDataJSON() as { p_status: typeof lessonStatus }).p_status
+        return data(null)
+      }
       if (key === 'GET /mock-supabase/rest/v1/learning_flashcards') return data([card])
       if (key === 'GET /mock-supabase/rest/v1/learning_exercises') return data([exercise])
       if (key === 'GET /mock-supabase/rest/v1/learning_exercise_submissions') return data(exerciseSubmitted ? [{
@@ -123,6 +132,11 @@ test('học sinh học bài, làm bài tập và chỉ thấy lời giải sau k
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await page.getByRole('link', { name: 'Học tập', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Phương trình cơ bản' })).toBeVisible()
+  await expect(page.getByText('Trạng thái: Chưa học.')).toBeVisible()
+  await page.getByRole('button', { name: 'Bắt đầu học' }).click()
+  await expect(page.getByText('Trạng thái: Đang học.')).toBeVisible()
+  await page.getByRole('button', { name: 'Đánh dấu đã học' }).click()
+  await expect(page.getByText('Trạng thái: Đã hoàn thành.')).toBeVisible()
   await expect(page.locator('.katex').first()).toBeVisible()
   await page.getByRole('tab', { name: 'Flashcard' }).click()
   await page.getByRole('button', { name: /Nghiệm của/ }).click()
