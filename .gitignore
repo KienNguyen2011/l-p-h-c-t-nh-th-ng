@@ -3,6 +3,7 @@ dist/
 *.tsbuildinfo
 test-results/
 .local-k12/
+.vercel/
 learning-resources/
 content/drafts/
 playwright-report/

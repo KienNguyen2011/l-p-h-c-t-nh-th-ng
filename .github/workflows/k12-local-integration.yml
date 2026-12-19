@@ -49,7 +49,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000005_learning_exercises.sql" supabase/migrations/
       - name: Start Auth and Data API on Docker with synthetic data
         working-directory: ${{ runner.temp }}/k12-local
-        run: supabase start -x studio,imgproxy,storage-api,realtime,postgres-meta,edge-runtime,logflare,vector,supavisor
+        run: supabase start -x studio,imgproxy,storage-api,realtime,postgres-meta,edge-runtime,logflare,vector,supavisor,inbucket
       - name: Test real Auth, Functions and RLS
         working-directory: ${{ runner.temp }}/k12-local
         run: |
@@ -60,6 +60,45 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           npx tsx --test tests/local-supabase.test.ts
           npx tsx --test tests/local-learning.test.ts
+      - name: Verify backup restores into a separate local database
+        run: |
+          set -euo pipefail
+          container=supabase_db_k12-local
+          docker exec "$container" pg_dump -U postgres -d postgres -Fc \
+            --schema=auth --schema=public --schema=app_private -f /tmp/k12-synthetic.backup
+          docker exec "$container" createdb -U postgres -T template0 k12_restore_check
+          # template0 already contains public; remove it only in this disposable restore database.
+          docker exec "$container" psql -U postgres -d k12_restore_check -v ON_ERROR_STOP=1 \
+            -c 'drop schema public cascade'
+          docker exec "$container" pg_restore -U postgres -d k12_restore_check \
+            --no-owner --no-privileges --exit-on-error /tmp/k12-synthetic.backup
+          docker cp scripts/verify-k12-restore.sql "$container":/tmp/verify-k12-restore.sql
+          original=$(docker exec "$container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atf /tmp/verify-k12-restore.sql)
+          restored=$(docker exec "$container" psql -U postgres -d k12_restore_check -v ON_ERROR_STOP=1 -Atf /tmp/verify-k12-restore.sql)
+          mismatch=0
+          for key in rows data columns constraints rls policies functions triggers; do
+            original_part=$(jq -c --arg key "$key" '.[$key]' <<< "$original")
+            restored_part=$(jq -c --arg key "$key" '.[$key]' <<< "$restored")
+            if test "$original_part" != "$restored_part"; then
+              echo "Restore mismatch: $key"
+              if test "$key" = rows; then
+                echo "Original row counts: $original_part"
+                echo "Restored row counts: $restored_part"
+              else
+                echo "Original entries: $(jq 'length' <<< "$original_part")"
+                echo "Restored entries: $(jq 'length' <<< "$restored_part")"
+                if test "$key" = constraints; then
+                  jq -n -c --argjson source "$original_part" --argjson target "$restored_part" \
+                    'first(range(0; ($source | length)) as $i | select($source[$i] != $target[$i]) | {index: $i, source: $source[$i], restored: $target[$i]})'
+                fi
+              fi
+              mismatch=1
+            fi
+          done
+          test "$mismatch" -eq 0
+          test "$(docker exec "$container" psql -U postgres -d k12_restore_check -Atc 'select count(*) from auth.users')" -ge 3
+          test "$(docker exec "$container" psql -U postgres -d k12_restore_check -Atc 'select count(*) from public.student_profiles')" -ge 2
+          echo "Synthetic Auth/data rows, columns, constraints, RLS, policies, functions and triggers match after restore."
       - name: Inspect synthetic Auth errors after failure
         if: failure()
         run: docker logs supabase_auth_k12-local --tail 80 2>&1 | grep -E 'error|ERROR|failed|Failed' || true

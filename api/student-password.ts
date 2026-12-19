@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { studentEmail } from '../src/lib/student-identity'
+import { studentEmail } from '../src/lib/student-identity.js'
 import { ApiError, errorResponse, json, readServerConfig, requireUser,
-  revokeStudentSessionsWithPassword, serviceClient, verifyStudentPassword } from '../server/k12-server'
+  revokeStudentSessionsWithPassword, serviceClient, verifyStudentPassword } from '../server/k12-server.js'
 
 async function handle(request: Request) {
   if (request.method !== 'POST') return json({ code: 'method_not_allowed' }, 405)

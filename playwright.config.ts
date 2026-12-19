@@ -10,8 +10,8 @@ export default defineConfig({
     channel: 'chrome',
     headless: true,
   },
-  webServer: {
-    command: 'npm run dev -- --port 5174 --strictPort',
+  webServer: process.env.K12_E2E_EXTERNAL_SERVER === '1' ? undefined : {
+    command: 'node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort',
     url: 'http://127.0.0.1:5174',
     env: {
       VITE_SUPABASE_URL: 'http://127.0.0.1:5174/mock-supabase',

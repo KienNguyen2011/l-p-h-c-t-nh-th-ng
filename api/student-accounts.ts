@@ -1,9 +1,9 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { studentEmail, usernamePattern, normalizeUsername } from '../src/lib/student-identity'
+import { studentEmail, usernamePattern, normalizeUsername } from '../src/lib/student-identity.js'
 import {
   ApiError, errorResponse, json, readServerConfig, requireAdmin, requireUser,
   revokeStudentSessionsWithPassword, serviceClient,
-} from '../server/k12-server'
+} from '../server/k12-server.js'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

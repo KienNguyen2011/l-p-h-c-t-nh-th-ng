@@ -1,6 +1,6 @@
 # Trạng thái dự án K12
 
-**09/12/2026.** Nhánh V2 `feature/student-management-v2` đã qua Supabase Local CI. Nhánh làm việc hiện tại: `feature/learning-platform-v3`, tách từ V2. Production vẫn ở V1 khảo sát; K11 không bị tác động. Chưa merge main, chạy migration hoặc deploy Production.
+**12/2026.** K12 V2 đã merge vào `main` tại `c012dd5` và Vercel Production đã `READY`; ba migration V2 đã áp dụng. Nhánh làm việc `feature/learning-platform-v3` đang phát triển V3, chưa merge main hoặc chạy migration V3 Production. Admin đã tạo hai tài khoản giả; trình duyệt xác nhận bước đổi mật khẩu đưa về trang đăng nhập. Phân quyền học sinh Production còn cần kiểm thử tiếp. 36 khảo sát V1 và Admin được giữ nguyên ở mốc kiểm tra cuối. K11 không bị tác động. Xem [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md) và [thiết kế V3](./LEARNING_PLATFORM_V3.md).
 
 ## Đã làm
 
@@ -14,12 +14,21 @@
 - Thêm workflow Supabase Local trên GitHub Actions với dữ liệu giả để bù việc Docker daemon laptop chưa hoạt động.
 - V3 đang triển khai trên nhánh riêng: [CI Supabase Local đầu tiên](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48245951583), [CI bài tập tự luận](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48289394238) và [CI cổng duyệt CMS](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48291505290) đều đạt với GoTrue/PostgREST thật và dữ liệu giả. Đã có nộp bài tự luận và giáo viên chấm tay bên cạnh trắc nghiệm, flashcard, bài giao, sổ tay lỗi sai; trang Tiến độ hiển thị riêng kết quả bài nộp của học sinh. Không seed nội dung nháp vào website. Chi tiết ở [LEARNING_PLATFORM_V3.md](./LEARNING_PLATFORM_V3.md).
 - [CI mới nhất trên commit bdfffff](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48292576225) cũng đã đạt sau khi thêm tiến độ học sinh; vẫn chỉ kiểm thử local với dữ liệu giả.
+- [Workflow #21](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48369505035) trên commit `83a4d61` đã đạt toàn bộ: build/lint, migration, Auth/Function/RLS thật, dump và restore vào database giả riêng, rồi đối chiếu hash dữ liệu, cột, FK, RLS, policy, function và trigger. Archive giữ ownership/GRANT gốc; chỉ bỏ qua chúng ở đích restore thử.
+- Sửa import ESM của Function V2 sau khi thấy lỗi 500 trong log Vercel. Preview commit `4dfaee1` đã trả JSON 405 ở cả hai route API. Thêm `.vercelignore` để CLI không upload PDF, bản nháp, file môi trường hoặc dữ liệu local.
+- Sửa runner Playwright trên Windows: 12/12 bài UI đạt với exit code 0; trường hợp lỗi đã trả exit code 1. Thêm kiểm thử dump/restore dữ liệu giả vào database riêng trên GitHub Actions và script backup Production chỉ đọc.
+- Truy vấn chỉ đọc Production K12 ngày 10/12 xác nhận PostgreSQL 17.12, `admin_users=1`, `student_surveys=36`, `survey_settings=1` và khảo sát đang mở; `auth.users=1`, `auth.identities=1`. Cột, 5 RLS policy và trigger V1 khớp `supabase/schema.sql`.
+- Đã sao lưu K12 thật vào archive `k12-pre-v2-20261209T182134Z.dump` (SHA256 `832F5C42BBC60B38E2DC03EEF6A0041510736AED0693A70BEB436751C60F7B79`) trong thư mục local bị Git/Vercel ignore, giới hạn ACL. Restore sang PostgreSQL 17 local thành công; hash năm bảng dữ liệu V1/Auth và metadata cột, constraint, RLS, policy, function, trigger đều khớp. Ba migration V2 chạy thử trên bản restore, có năm bảng RLS và 17 policy; hash dữ liệu V1/Auth không đổi. Đã xóa cụm database thử, giữ archive.
+- Sau khi đổi mật khẩu database, đã xác minh URI mới đúng K12 qua TLS phía client. Archive mới `k12-pre-v2-20261210T033012Z.dump` (SHA256 `7813A1A7211AA9DF620A6B0A0FE9F2F9528F961BA0BFE3ACBDB1FBB19BCAE888`) đã restore khớp toàn bộ fingerprint nguồn và dry-run ba migration thành công. [CI commit `9bc1110`](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48376611950) xanh.
+- Đã áp dụng lần lượt ba migration V2 K12 Production bằng Supabase CLI `3.5.0`, có đúng ba bản ghi history. Sau từng file, hash dữ liệu V1/Auth không đổi; API cấu hình khảo sát V1 vẫn hoạt động. Kết quả cuối: 5 bảng V2 bật RLS, 17 policy V2, 35 FK validate, username và nonce/trigger hiện diện; Auth user/identity/Admin/khảo sát/cài đặt vẫn 1/1/1/36/1 và khảo sát vẫn mở. Không reset hoặc restore đè Production.
 
 ## Còn cần xác nhận
 
+- `main=c012dd5`; [CI](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48485845686) xanh. Production deployment `dpl_8cvNR1thNpXvhBHZiUGLLovSo2eg` `READY`; route V2 và hai Function đã qua smoke không token. Admin đã tạo `TEST_K12_V2_A/B` qua POST thật; hồ sơ/nhận xét/mục tiêu có ID trong [báo cáo phát hành](./V2_PRODUCTION_RELEASE_REPORT.md). Khảo sát vẫn mở, 36 bản ghi và một Admin không đổi; Auth tăng từ 1 lên 3 đúng hai tài khoản giả. Cần kiểm thử mật khẩu, khóa/mở và RLS A/B.
+
 - Workflow [Supabase Local #3](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/48241816543) trên commit `28908c4` đã đạt: migration thật, GoTrue Auth, Function, đổi/cấp lại mật khẩu, RLS A/B và giữ khảo sát V1. Bản vá nonce đã giải quyết lỗi workflow #1 và #2.
-- Vercel Function runtime/route, cấu hình Preview an toàn, backup/restore và smoke Production sau phê duyệt.
 - V3 cần kiểm thử CMS trên runtime tích hợp, xác nhận giáo viên duyệt học liệu trước khi có nội dung xuất bản. Chưa có bài đánh giá đầu vào, lộ trình tự động hoặc 100 câu đủ chất lượng.
+- Preview feature có Vercel Authentication; POST trên Preview chưa qua lớp này. Production đã phục vụ V2 và POST tạo tài khoản bằng token Admin đạt; đăng nhập/đổi mật khẩu của hai tài khoản giả còn chờ thao tác credential trực tiếp. Học liệu vẫn là draft.
 - Học liệu draft cần giáo viên kiểm duyệt trước khi xuất bản.
 
 Xem [kiến trúc/triển khai](./USERNAME_AUTH_AND_DEPLOYMENT.md), [kiểm thử](./TEST_REPORT.md), [bảo mật](./SECURITY_REVIEW.md) và [nguồn học liệu](./CONTENT_SOURCES.md).

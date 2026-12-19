@@ -143,6 +143,7 @@ test('toàn bộ khảo sát, kiểm tra dữ liệu và lưu trên thiết bị
   await page.getByRole('button', { name: /Chỉnh sửa: Tại sao anh nên mời em về đội/ }).click()
   await page.getByPlaceholder('Aura farming đi em').fill('Em sẽ cố gắng hết mình!')
   await next(page).click()
+  await expect(page.getByRole('heading', { name: 'Kiểm tra lại thông tin một chút nhé!' })).toBeVisible()
   await next(page).click()
   await expect(page.getByRole('heading', { name: /Tuyệt vời, Minh K12!/ })).toBeVisible()
   expect(await page.evaluate(() => ({ page: document.documentElement.scrollWidth <= window.innerWidth, shell: document.querySelector('.app-shell')?.scrollLeft ?? 0 }))).toEqual({ page: true, shell: 0 })
