@@ -22,12 +22,12 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
     body: 'Giải và thử lại.', estimated_minutes: 10, sort_order: 0, status: 'published' }
   let question = { id: questionId, topic_id: topicId, lesson_id: lessonId,
     stem: 'Giải 2x = 8.', options: ['x=2', 'x=3', 'x=4', 'x=5'],
-    difficulty: 'CB', estimated_seconds: 90, tags: [], status: 'draft' }
+    question_type: 'multiple_choice', difficulty: 'CB', estimated_seconds: 90, tags: [], status: 'draft' }
   let questionKey = { question_id: questionId, correct_index: 2,
     explanation: 'Chia hai vế cho 2 được x = 4; thử 2·4 = 8.', source_note: 'Câu giả cho test.' }
   let exercise = { id: exerciseId, lesson_id: lessonId, title: 'Giải ngắn',
     problem: 'Tìm x biết 3x + 2 = 11. Viết các bước giải.',
-    difficulty: 'TH', status: 'draft' }
+    response_type: 'essay', difficulty: 'TH', status: 'draft' }
   let exerciseKey = { exercise_id: exerciseId,
     solution: 'Trừ 2 hai vế được 3x = 9; chia 3 được x = 3; thử 3·3 + 2 = 11.',
     source_note: 'Bài giả cho test.' }
@@ -38,7 +38,7 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
     { id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', student_code: 'K12-TEST-2', nickname: 'Em Hai', status: 'active' },
   ]
   const quiz = { id: '99999999-9999-4999-8999-999999999999', topic_id: topicId,
-    title: 'Bài luyện nhóm', recommended_minutes: 10, status: 'published' }
+    title: 'Bài luyện nhóm', quiz_kind: 'practice', recommended_minutes: 10, status: 'published' }
   await page.route('**/mock-supabase/**', (route) => {
     const request = route.request()
     const key = `${request.method()} ${new URL(request.url()).pathname}`
@@ -56,6 +56,7 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
       learning_topics: [topic], learning_lessons: [lesson], learning_flashcards: [],
       learning_questions: [question], learning_question_keys: [questionKey],
       learning_quizzes: [quiz], learning_quiz_items: [], learning_assignments: assigned,
+      learning_draft_packages: [],
       learning_exercises: [exercise], learning_exercise_keys: [exerciseKey],
     }
     if (request.method() === 'GET' && table in rows) return data(rows[table])
@@ -138,4 +139,30 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
   await page.getByRole('button', { name: 'Giao bài', exact: true }).click()
   await expect.poll(() => assigned.map((item) => item.profile_id).sort()).toEqual(students.map((item) => item.id).sort())
   expect(assigned.every((item) => item.quiz_id === quiz.id)).toBe(true)
+
+  const draft = {
+    id: 'test-a1-preview', version: 1, status: 'draft', teacherApproved: false,
+    topic: 'A1', title: 'Bài xem trước', objectives: ['Giải và kiểm tra nghiệm.'], prerequisites: ['Phép cộng'],
+    sourceNotes: [{ id: 'S01', scope: 'Tham khảo phân dạng; dữ liệu kiểm thử tự viết.' }],
+    lesson: [{ heading: 'Thử nghiệm', body: 'Giải $x+2=5$ rồi thay lại để kiểm tra.' }],
+    examples: [], commonErrors: [], flashcards: [{ front: 'Nghiệm là gì?', back: 'Giá trị làm phương trình đúng.' }],
+    quiz: [{ id: 'q1', kind: 'Giải phương trình', difficulty: 'CB', stem: 'Tìm $x$ biết $x+2=5$.',
+      options: ['$x=1$', '$x=2$', '$x=3$', '$x=4$'], correct: 2,
+      solution: 'Trừ 2 hai vế được $x=3$; thử $3+2=5$.' }],
+    exercises: [{ id: 'e1', kind: 'Tự luận', difficulty: 'TH', problem: 'Giải $x+3=7$ và thử lại.',
+      steps: ['Trừ 3 hai vế được $x=4$.'], answer: '$x=4$' }],
+    verification: { status: 'independently_checked', teacherApproved: false },
+  }
+  await page.getByRole('tab', { name: 'Nhập JSON' }).click()
+  await page.locator('input[type="file"]').setInputFiles({ name: 'k12-test.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(draft)) })
+  await expect(page.getByRole('heading', { name: 'Xem trước: Bài xem trước' })).toBeVisible()
+  await page.getByText('Xem toàn bộ câu hỏi, lựa chọn và lời giải').click()
+  await page.getByText('Xem toàn bộ bài tự luận và lời giải').click()
+  await expect(page.locator('.admin-learning-preview .katex').first()).toBeVisible()
+  await expect(page.getByText('Trừ 3 hai vế được', { exact: false })).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Câu hỏi' }).click()
+  await page.getByLabel('Loại câu hỏi').selectOption('true_false')
+  await expect(page.getByLabel('Lựa chọn 1')).toHaveCount(0)
+  await expect(page.getByLabel('Đáp án đúng').locator('option')).toHaveCount(2)
 })

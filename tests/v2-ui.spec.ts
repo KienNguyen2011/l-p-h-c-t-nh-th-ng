@@ -68,9 +68,9 @@ async function mockStudent(page: Page, initialState: 'active' | 'change_password
       const topic = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', code: 'A1', title: 'Phương trình', summary: 'Luyện phương trình.', prerequisites: [], sort_order: 1 }
       const lesson = { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', topic_id: topic.id, title: 'Phương trình cơ bản', summary: 'Bài đầu tiên', body: '## Cách làm\nGiải $3x=6$ bằng cách chia hai vế cho 3.', estimated_minutes: 10, sort_order: 1 }
       const card = { id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', lesson_id: lesson.id, front: 'Nghiệm của $3x=6$?', back: '$x=2$, vì chia hai vế cho 3.', sort_order: 1 }
-      const exercise = { id: '66666666-6666-4666-8666-666666666666', lesson_id: lesson.id, title: 'Tự luận ngắn', problem: 'Tìm x biết $5x-4=11$. Trình bày từng bước.', difficulty: 'TH' }
-      const question = { id: '99999999-9999-4999-8999-999999999999', topic_id: topic.id, stem: 'Giải $3x=6$', options: ['$x=1$', '$x=2$', '$x=3$', '$x=4$'], difficulty: 'CB' }
-      const quiz = { id: '88888888-8888-4888-8888-888888888888', topic_id: topic.id, title: 'Luyện nhanh A1', recommended_minutes: 10 }
+      const exercise = { id: '66666666-6666-4666-8666-666666666666', lesson_id: lesson.id, title: 'Tự luận ngắn', problem: 'Tìm x biết $5x-4=11$. Trình bày từng bước.', response_type: 'essay', difficulty: 'TH' }
+      const question = { id: '99999999-9999-4999-8999-999999999999', topic_id: topic.id, stem: 'Giải $3x=6$', options: ['$x=1$', '$x=2$', '$x=3$', '$x=4$'], question_type: 'multiple_choice', difficulty: 'CB' }
+      const quiz = { id: '88888888-8888-4888-8888-888888888888', topic_id: topic.id, title: 'Luyện nhanh A1', quiz_kind: 'practice', recommended_minutes: 10 }
       if (key === 'GET /mock-supabase/rest/v1/learning_topics') return data([topic])
       if (key === 'GET /mock-supabase/rest/v1/learning_lessons') return data([lesson])
       if (key === 'GET /mock-supabase/rest/v1/lesson_progress') return data(lessonStatus ? [{

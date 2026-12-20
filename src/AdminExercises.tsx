@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { MathText } from './components/MathText'
+import { exerciseResponseLabels, type ExerciseResponseType } from './lib/learning-api'
 import { requireSupabase } from './lib/supabase'
 
 type Topic = { id: string; code: string; title: string; status: string }
 type Lesson = { id: string; topic_id: string; title: string; status: string }
-type Exercise = { id: string; lesson_id: string; title: string; problem: string; difficulty: 'CB' | 'TH' | 'VD' | 'NC'; status: string }
+type Exercise = { id: string; lesson_id: string; title: string; problem: string; response_type: ExerciseResponseType; difficulty: 'CB' | 'TH' | 'VD' | 'NC'; status: string }
 type Key = { exercise_id: string; solution: string; source_note: string }
 
 export default function AdminExercises() {
@@ -23,6 +24,7 @@ export default function AdminExercises() {
   const [solution, setSolution] = useState('')
   const [sourceNote, setSourceNote] = useState('')
   const [difficulty, setDifficulty] = useState<Exercise['difficulty']>('CB')
+  const [responseType, setResponseType] = useState<ExerciseResponseType>('essay')
   const [verified, setVerified] = useState(false)
   const reload = useCallback(async () => {
     const client = requireSupabase()
@@ -50,11 +52,11 @@ export default function AdminExercises() {
     const key = keys.find((item) => item.exercise_id === exercise.id)
     setExerciseId(exercise.id); setLessonId(exercise.lesson_id); setTitle(exercise.title)
     setProblem(exercise.problem); setSolution(key?.solution ?? '')
-    setSourceNote(key?.source_note ?? ''); setDifficulty(exercise.difficulty); setVerified(false)
+    setSourceNote(key?.source_note ?? ''); setDifficulty(exercise.difficulty); setResponseType(exercise.response_type); setVerified(false)
   }
   async function save() {
     const client = requireSupabase()
-    const payload = { lesson_id: lessonId, title: title.trim(), problem: problem.trim(), difficulty }
+    const payload = { lesson_id: lessonId, title: title.trim(), problem: problem.trim(), response_type: responseType, difficulty }
     let id = exerciseId
     if (id) {
       const { error: updateError } = await client.from('learning_exercises').update(payload).eq('id', id)
@@ -77,6 +79,7 @@ export default function AdminExercises() {
   const exerciseNeedsSave = !savedExercise || !savedKey ||
     savedExercise.lesson_id !== lessonId || savedExercise.title !== title.trim() ||
     savedExercise.problem !== problem.trim() || savedExercise.difficulty !== difficulty ||
+    savedExercise.response_type !== responseType ||
     savedKey.solution !== solution.trim() || savedKey.source_note !== sourceNote.trim()
   if (loading) return <section className="v2-panel"><h2>Đang tải bài tập...</h2></section>
   return <div className="admin-learning-grid"><section className="v2-panel"><h2>{exerciseId ? 'Sửa bài tập nháp' : 'Tạo bài tập nháp'}</h2>
@@ -86,7 +89,8 @@ export default function AdminExercises() {
       <label>Bài học<select required value={lessonId} onChange={(event) => { setLessonId(event.target.value); setVerified(false) }}><option value="">Chọn bài học</option>{lessons.map((lesson) => <option key={lesson.id} value={lesson.id}>
         {topics.find((topic) => topic.id === lesson.topic_id)?.code} · {lesson.title} ({lesson.status})</option>)}</select></label>
       <label>Tiêu đề<input required value={title} onChange={(event) => { setTitle(event.target.value); setVerified(false) }} /></label>
-      <label>Đề tự luận<textarea required rows={5} maxLength={5000} value={problem} onChange={(event) => { setProblem(event.target.value); setVerified(false) }} /></label>
+      <label>Đề bài<textarea required rows={5} maxLength={5000} value={problem} onChange={(event) => { setProblem(event.target.value); setVerified(false) }} /></label>
+      <label>Hình thức trả lời<select value={responseType} onChange={(event) => { setResponseType(event.target.value as ExerciseResponseType); setVerified(false) }}><option value="essay">Tự luận</option><option value="short_answer">Trả lời ngắn</option></select></label>
       <label>Mức độ<select value={difficulty} onChange={(event) => { setDifficulty(event.target.value as Exercise['difficulty']); setVerified(false) }}><option>CB</option><option>TH</option><option>VD</option><option>NC</option></select></label>
       <label>Lời giải tham khảo<textarea required rows={7} maxLength={8000} value={solution} onChange={(event) => { setSolution(event.target.value); setVerified(false) }} /></label>
       <label>Ghi chú nguồn nội bộ<textarea maxLength={1000} value={sourceNote} onChange={(event) => { setSourceNote(event.target.value); setVerified(false) }} /></label>
@@ -98,6 +102,6 @@ export default function AdminExercises() {
         setExerciseId(''); setVerified(false)
       }, 'Đã duyệt bài tập. Đề và lời giải đã khóa phiên bản.')}>Duyệt bài tập</button></div>}
     {problem && <div className="admin-learning-preview"><h3>Xem trước đề</h3><MathText text={problem} /></div>}
-  </section><section className="v2-panel"><h2>Bài tập đã tạo</h2><ul className="admin-learning-list">{exercises.map((exercise) => <li key={exercise.id}><div><strong>{exercise.title}</strong><small>{lessons.find((lesson) => lesson.id === exercise.lesson_id)?.title} · {exercise.difficulty} · {exercise.status}</small></div>
+  </section><section className="v2-panel"><h2>Bài tập đã tạo</h2><ul className="admin-learning-list">{exercises.map((exercise) => <li key={exercise.id}><div><strong>{exercise.title}</strong><small>{lessons.find((lesson) => lesson.id === exercise.lesson_id)?.title} · {exerciseResponseLabels[exercise.response_type]} · {exercise.difficulty} · {exercise.status}</small></div>
       {exercise.status === 'draft' && <button type="button" className="admin-secondary" onClick={() => edit(exercise)}>Sửa/duyệt</button>}</li>)}</ul></section></div>
 }

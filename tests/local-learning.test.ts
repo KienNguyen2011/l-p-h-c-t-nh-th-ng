@@ -150,6 +150,38 @@ test('Supabase Local V3: duyệt học liệu, đáp án riêng, chấm điểm 
   assert.equal((await a.student.from('student_mistakes').select('question_id')).data?.length, 1)
   assert.equal((await b.student.rpc('learning_mistake_review', { p_question_id: question!.id })).data?.length, 0)
 
+  const { data: trueFalse, error: trueFalseError } = await teacher.from('learning_questions').insert({
+    topic_id: topic!.id, lesson_id: lesson!.id, stem: 'Mệnh đề 2 + 2 = 4 là đúng.',
+    options: ['Đúng', 'Sai'], question_type: 'true_false', difficulty: 'CB',
+  }).select('id').single()
+  assert.ifError(trueFalseError)
+  assert.ifError((await teacher.from('learning_question_keys').insert({
+    question_id: trueFalse!.id, correct_index: 0,
+    explanation: 'Tính trực tiếp hai cộng hai được bốn, nên mệnh đề đúng.',
+  })).error)
+  assert.ifError((await teacher.rpc('admin_publish_question', { p_question_id: trueFalse!.id })).error)
+  const { data: trueFalseQuiz, error: trueFalseQuizError } = await teacher.from('learning_quizzes').insert({
+    topic_id: topic!.id, title: 'Nhận định đúng sai', recommended_minutes: 10,
+  }).select('id').single()
+  assert.ifError(trueFalseQuizError)
+  assert.ifError((await teacher.from('learning_quiz_items').insert({
+    quiz_id: trueFalseQuiz!.id, question_id: trueFalse!.id, position: 1,
+  })).error)
+  assert.ifError((await teacher.rpc('admin_publish_quiz', { p_quiz_id: trueFalseQuiz!.id })).error)
+  assert.deepEqual((await a.student.from('learning_questions').select('question_type,options').eq('id', trueFalse!.id).single()).data?.options, ['Đúng', 'Sai'])
+  assert.equal((await a.student.from('learning_question_keys').select('correct_index')).data?.length, 0)
+  const { data: trueFalseAttempt, error: trueFalseStartError } = await a.student.rpc('start_learning_quiz', { p_quiz_id: trueFalseQuiz!.id })
+  assert.ifError(trueFalseStartError)
+  assert.ok((await a.student.rpc('learning_quiz_review', { p_attempt_id: trueFalseAttempt })).error)
+  assert.ok((await a.student.rpc('submit_learning_quiz', { p_attempt_id: trueFalseAttempt, p_answers: { [trueFalse!.id]: 2 } })).error)
+  const { data: trueFalseResult, error: trueFalseSubmitError } = await a.student.rpc('submit_learning_quiz', {
+    p_attempt_id: trueFalseAttempt, p_answers: { [trueFalse!.id]: 0 },
+  })
+  assert.ifError(trueFalseSubmitError)
+  assert.equal(Number(trueFalseResult.score), 10)
+  assert.equal((await a.student.rpc('learning_quiz_review', { p_attempt_id: trueFalseAttempt })).data?.[0].correct_index, 0)
+  assert.ok((await b.student.rpc('learning_quiz_review', { p_attempt_id: trueFalseAttempt })).error)
+
   assert.ifError((await teacher.from('learning_assignments').insert({
     profile_id: profileA, quiz_id: quiz!.id, teacher_note: 'Làm khi rảnh nhé',
   })).error)
@@ -194,6 +226,94 @@ test('Supabase Local V3: duyệt học liệu, đáp án riêng, chấm điểm 
   })).error)
   assert.equal(Number((await a.student.from('learning_exercise_submissions')
     .select('score').eq('id', submissionId).single()).data?.score), 9)
+
+  const { data: shortAnswer, error: shortAnswerError } = await teacher.from('learning_exercises').insert({
+    lesson_id: lesson!.id, title: 'Trả lời ngắn', problem: 'Tính nghiệm của 2x + 1 = 5.',
+    difficulty: 'CB', response_type: 'short_answer',
+  }).select('id').single()
+  assert.ifError(shortAnswerError)
+  assert.ifError((await teacher.from('learning_exercise_keys').insert({
+    exercise_id: shortAnswer!.id, solution: 'Trừ 1 rồi chia 2, ta được x = 2.',
+  })).error)
+  assert.ifError((await teacher.rpc('admin_publish_exercise', { p_exercise_id: shortAnswer!.id })).error)
+  assert.equal((await a.student.from('learning_exercises').select('response_type').eq('id', shortAnswer!.id).single()).data?.response_type, 'short_answer')
+  assert.ok((await a.student.rpc('submit_learning_exercise', {
+    p_exercise_id: shortAnswer!.id, p_answer: 'x'.repeat(301), p_request_id: randomUUID(),
+  })).error)
+  const { data: shortSubmissionId, error: shortSubmitError } = await a.student.rpc('submit_learning_exercise', {
+    p_exercise_id: shortAnswer!.id, p_answer: 'x = 2', p_request_id: randomUUID(),
+  })
+  assert.ifError(shortSubmitError)
+  assert.equal((await a.student.from('learning_exercise_submissions').select('score').eq('id', shortSubmissionId).single()).data?.score, null)
+  assert.match((await a.student.rpc('learning_exercise_review', { p_submission_id: shortSubmissionId })).data?.[0].solution, /x = 2/)
+  assert.ifError((await teacher.rpc('admin_grade_exercise', {
+    p_submission_id: shortSubmissionId, p_score: 8, p_feedback: 'Đúng kết quả.',
+  })).error)
+
+  const packageKey = `ci-${suffix}`
+  const packageTitle = 'Bài kiểm thử gói'
+  const packageCode = `P${suffix.toUpperCase()}`
+  const { data: packageTopic, error: packageTopicError } = await teacher.from('learning_topics').insert({
+    code: packageCode, title: packageTitle,
+  }).select('id').single()
+  assert.ifError(packageTopicError)
+  const { data: packageLesson, error: packageLessonError } = await teacher.from('learning_lessons').insert({
+    topic_id: packageTopic!.id, title: packageTitle, summary: 'Kiểm thử nội dung.', body: 'Nội dung kiểm thử.',
+  }).select('id').single()
+  assert.ifError(packageLessonError)
+  const { data: packageCard, error: packageCardError } = await teacher.from('learning_flashcards').insert({
+    lesson_id: packageLesson!.id, front: 'Một cộng hai?', back: 'Ba.',
+  }).select('id').single()
+  assert.ifError(packageCardError)
+  const packageStem = 'Tính 1 + 2 bằng bao nhiêu?'
+  const packageOptions = ['1', '2', '3', '4']
+  const packageExplanation = 'Cộng một với hai ta được ba.'
+  const { data: packageQuestion, error: packageQuestionError } = await teacher.from('learning_questions').insert({
+    topic_id: packageTopic!.id, lesson_id: packageLesson!.id, stem: packageStem,
+    options: packageOptions, question_type: 'multiple_choice', difficulty: 'CB', estimated_seconds: 90,
+    tags: ['Tính', `${packageKey}/v1/q1`],
+  }).select('id').single()
+  assert.ifError(packageQuestionError)
+  assert.ifError((await teacher.from('learning_question_keys').insert({
+    question_id: packageQuestion!.id, correct_index: 2, explanation: packageExplanation,
+  })).error)
+  const packageProblem = 'Tính một cộng hai và nêu phép tính.'
+  const packageStep = 'Cộng hai với một ta được ba.'
+  const { data: packageExercise, error: packageExerciseError } = await teacher.from('learning_exercises').insert({
+    lesson_id: packageLesson!.id, title: 'Tự luận · e1', problem: packageProblem,
+    difficulty: 'CB', response_type: 'essay',
+  }).select('id').single()
+  assert.ifError(packageExerciseError)
+  assert.ifError((await teacher.from('learning_exercise_keys').insert({
+    exercise_id: packageExercise!.id, solution: `${packageStep}\nĐáp số: 3`,
+  })).error)
+  const { data: packageQuiz, error: packageQuizError } = await teacher.from('learning_quizzes').insert({
+    topic_id: packageTopic!.id, title: packageTitle, recommended_minutes: 10, quiz_kind: 'practice',
+  }).select('id').single()
+  assert.ifError(packageQuizError)
+  assert.ifError((await teacher.from('learning_quiz_items').insert({
+    quiz_id: packageQuiz!.id, question_id: packageQuestion!.id, position: 1,
+  })).error)
+  const packagePreview = { id: packageKey, version: 1, status: 'draft', teacherApproved: false,
+    topic: packageCode, title: packageTitle, objectives: ['Kiểm thử nội dung.'], sourceNotes: [],
+    verification: { status: 'independently_checked', teacherApproved: false },
+    flashcards: [{ front: 'Một cộng hai?', back: 'Ba.' }],
+    quiz: [{ id: 'q1', kind: 'Tính', stem: packageStem, options: packageOptions,
+      difficulty: 'CB', correct: 2, solution: packageExplanation, errorPatterns: [] }],
+    exercises: [{ id: 'e1', kind: 'Tự luận', problem: packageProblem,
+      difficulty: 'CB', steps: [packageStep], answer: '3' }],
+  }
+  const { data: packageManifest, error: manifestError } = await teacher.from('learning_draft_packages').insert({
+    package_key: packageKey, version: 1, topic_id: packageTopic!.id, lesson_id: packageLesson!.id,
+    quiz_id: packageQuiz!.id, card_ids: [packageCard!.id], question_ids: [packageQuestion!.id],
+    exercise_ids: [packageExercise!.id], lesson_body: 'Nội dung kiểm thử.', preview_payload: packagePreview,
+  }).select('id').single()
+  assert.ifError(manifestError)
+  assert.equal((await a.student.from('learning_draft_packages').select('id')).data?.length, 0)
+  assert.ok((await a.student.rpc('admin_publish_learning_package', { p_package_id: packageManifest!.id })).error)
+  assert.ifError((await teacher.rpc('admin_publish_learning_package', { p_package_id: packageManifest!.id })).error)
+  assert.equal((await a.student.from('learning_lessons').select('id').eq('id', packageLesson!.id)).data?.length, 1)
+  assert.equal((await a.student.from('learning_question_keys').select('correct_index')).data?.length, 0)
 
   assert.ifError((await teacher.rpc('admin_set_student_status', {
     p_profile_id: profileA, p_status: 'suspended',

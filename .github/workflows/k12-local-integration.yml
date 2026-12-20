@@ -31,6 +31,8 @@ jobs:
           npm run test:v2-db
           npm run test:username-db
           npm run test:v3-db
+          node tests/v3-quiz-kind.mjs
+          node tests/v3-short-answer.mjs
           npx tsx --test tests/v3-draft-import.test.ts
           npm run test:v2-api
       - uses: supabase/setup-cli@v3
@@ -49,6 +51,10 @@ jobs:
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000004_learning_platform.sql" supabase/migrations/
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000005_learning_exercises.sql" supabase/migrations/
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000006_lesson_progress.sql" supabase/migrations/
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000007_true_false_questions.sql" supabase/migrations/
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000008_learning_package_approval.sql" supabase/migrations/
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000009_quiz_kind.sql" supabase/migrations/
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261209000010_exercise_response_type.sql" supabase/migrations/
       - name: Start Auth and Data API on Docker with synthetic data
         working-directory: ${{ runner.temp }}/k12-local
         run: supabase start -x studio,imgproxy,storage-api,realtime,postgres-meta,edge-runtime,logflare,vector,supavisor,inbucket

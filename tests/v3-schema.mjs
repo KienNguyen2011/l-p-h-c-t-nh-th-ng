@@ -60,6 +60,8 @@ try {
   await db.exec(await sql('../supabase/migrations/20261209000004_learning_platform.sql'))
   await db.exec(await sql('../supabase/migrations/20261209000005_learning_exercises.sql'))
   await db.exec(await sql('../supabase/migrations/20261209000006_lesson_progress.sql'))
+  await db.exec(await sql('../supabase/migrations/20261209000007_true_false_questions.sql'))
+  await db.exec(await sql('../supabase/migrations/20261209000008_learning_package_approval.sql'))
   const survey = await one(`insert into public.student_surveys
     (nickname,daily_study_minutes,math_score,available_days,schedule_undecided,weak_math_topics)
     values ('Học sinh khảo sát',15,6,array['thu-2'],false,array['Căn thức']) returning id`)
@@ -193,6 +195,49 @@ try {
   assert.equal(Number(second.result.score), 10)
   assert.ok((await one('select improved_at from public.student_mistakes where profile_id=$1', [profileA.id])).improved_at)
 
+  phase = 'true false grading and answer gate'
+  const tf = await as('authenticated', admin, null, () =>
+    one(`insert into public.learning_questions(topic_id,lesson_id,stem,options,question_type,difficulty)
+      values ($1,$2,'Mệnh đề 2 + 2 = 4 là đúng.', '["Đúng","Sai"]'::jsonb,'true_false','CB') returning id`, [topic.id, lesson.id]))
+  await as('authenticated', admin, null, () =>
+    db.query(`insert into public.learning_question_keys(question_id,correct_index,explanation)
+      values ($1,2,'Tính trực tiếp 2 cộng 2 được 4, nên mệnh đề là đúng.')`, [tf.id]))
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query('select public.admin_publish_question($1)', [tf.id])))
+  await as('authenticated', admin, null, async () => {
+    await db.query('update public.learning_question_keys set correct_index=0 where question_id=$1', [tf.id])
+    await db.query('select public.admin_publish_question($1)', [tf.id])
+  })
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query("update public.learning_questions set question_type='multiple_choice' where id=$1", [tf.id])))
+  const tfQuiz = await as('authenticated', admin, null, async () => {
+    const row = await one(`insert into public.learning_quizzes(topic_id,title,recommended_minutes)
+      values ($1,'Kiểm tra Đúng Sai',10) returning id`, [topic.id])
+    await db.query('insert into public.learning_quiz_items(quiz_id,question_id,position) values ($1,$2,1)', [row.id, tf.id])
+    await db.query('select public.admin_publish_quiz($1)', [row.id])
+    return row
+  })
+  const tfAttempt = await as('authenticated', studentA, sessionA, () =>
+    one('select public.start_learning_quiz($1) as id', [tfQuiz.id]))
+  await as('authenticated', studentA, sessionA, async () => {
+    const visible = await one('select question_type, options from public.learning_questions where id=$1', [tf.id])
+    assert.equal(visible.question_type, 'true_false')
+    assert.deepEqual(visible.options, ['Đúng', 'Sai'])
+    assert.equal((await one('select count(*)::int as n from public.learning_question_keys')).n, 0)
+  })
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query('select * from public.learning_quiz_review($1)', [tfAttempt.id])), '42501')
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query('select public.submit_learning_quiz($1,$2::jsonb)',
+      [tfAttempt.id, JSON.stringify({ [tf.id]: 2 })])))
+  assert.equal((await one('select status from public.learning_attempts where id=$1', [tfAttempt.id])).status, 'in_progress')
+  const tfResult = await as('authenticated', studentA, sessionA, () =>
+    one('select public.submit_learning_quiz($1,$2::jsonb) as result',
+      [tfAttempt.id, JSON.stringify({ [tf.id]: 0 })]))
+  assert.equal(Number(tfResult.result.score), 10)
+  assert.equal((await as('authenticated', studentA, sessionA, () =>
+    one('select * from public.learning_quiz_review($1)', [tfAttempt.id]))).correct_index, 0)
+
   phase = 'manual exercise and solution gate'
   const exercise = await as('authenticated', admin, null, () =>
     one(`insert into public.learning_exercises(lesson_id,title,problem,difficulty)
@@ -234,6 +279,84 @@ try {
     db.query('select public.admin_grade_exercise($1,$2,$3)', [submittedExercise.id, 9, 'Đúng. Cần ghi bước thử lại.']))
   assert.equal(Number((await as('authenticated', studentA, sessionA, () =>
     one('select score from public.learning_exercise_submissions where id=$1', [submittedExercise.id]))).score), 9)
+
+  phase = 'atomic learning package approval'
+  const packageTopic = await as('authenticated', admin, null, () => one(
+    "insert into public.learning_topics(code,title) values ('B1','Bài kiểm thử') returning id"))
+  const packageLesson = await as('authenticated', admin, null, () => one(
+    "insert into public.learning_lessons(topic_id,title,body) values ($1,'Bài kiểm thử','Nội dung có lời giải rõ ràng.') returning id", [packageTopic.id]))
+  const packageCard = await as('authenticated', admin, null, () => one(
+    "insert into public.learning_flashcards(lesson_id,front,back) values ($1,'Câu hỏi kiểm thử?','Câu trả lời kiểm thử.') returning id", [packageLesson.id]))
+  const packageQuestion = await as('authenticated', admin, null, () => one(
+    `insert into public.learning_questions(topic_id,lesson_id,stem,options,difficulty,tags)
+      values ($1,$2,'Giải 7x = 14','["1","2","3","4"]'::jsonb,'CB',array['Giải phương trình','b1-package-test/v3/q1']) returning id`, [packageTopic.id, packageLesson.id]))
+  const packageExercise = await as('authenticated', admin, null, () => one(
+    "insert into public.learning_exercises(lesson_id,title,problem,difficulty) values ($1,'Tự luận · e1','Giải phương trình 7x = 14.','CB') returning id", [packageLesson.id]))
+  const packageQuiz = await as('authenticated', admin, null, () => one(
+    "insert into public.learning_quizzes(topic_id,title,recommended_minutes) values ($1,'Bài kiểm thử',10) returning id", [packageTopic.id]))
+  await as('authenticated', admin, null, () => db.query(
+    'insert into public.learning_quiz_items(quiz_id,question_id,position) values ($1,$2,1)', [packageQuiz.id, packageQuestion.id]))
+  const packagePayload = { id: 'b1-package-test', version: 1, status: 'draft', teacherApproved: false,
+    topic: 'B1', title: 'Bài kiểm thử', verification: { status: 'independently_checked', teacherApproved: false },
+    flashcards: [{ front: 'Câu hỏi kiểm thử?', back: 'Câu trả lời kiểm thử.' }],
+    quiz: [{ id: 'q1', kind: 'Giải phương trình', stem: 'Giải 7x = 14', options: ['1', '2', '3', '4'], difficulty: 'CB',
+      correct: 1, solution: 'Chia cả hai vế cho 7, x = 2.', errorPatterns: [] }],
+    exercises: [{ id: 'e1', kind: 'Tự luận', problem: 'Giải phương trình 7x = 14.', difficulty: 'CB',
+      steps: ['Chia hai vế cho 7 để được x = 2.'], answer: 'x = 2' }] }
+  const manifest = await as('authenticated', admin, null, () => one(
+    `insert into public.learning_draft_packages(package_key,version,topic_id,lesson_id,quiz_id,
+      card_ids,question_ids,exercise_ids,lesson_body,preview_payload)
+      values ('b1-package-test',1,$1,$2,$3,array[$4]::uuid[],array[$5]::uuid[],array[$6]::uuid[],$7,$8::jsonb)
+      returning id`, [packageTopic.id, packageLesson.id, packageQuiz.id, packageCard.id,
+      packageQuestion.id, packageExercise.id, 'Nội dung có lời giải rõ ràng.', JSON.stringify(packagePayload)]))
+  await reject(() => as('authenticated', studentA, sessionA, () =>
+    db.query('select public.admin_publish_learning_package($1)', [manifest.id])), '42501')
+  await as('authenticated', studentA, sessionA, async () => {
+    assert.equal((await one('select count(*)::int as n from public.learning_draft_packages')).n, 0)
+  })
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query('select public.admin_publish_learning_package($1)', [manifest.id])), '22023')
+  assert.equal((await one('select status from public.learning_topics where id=$1', [packageTopic.id])).status, 'draft')
+  assert.equal((await one('select status from public.learning_lessons where id=$1', [packageLesson.id])).status, 'draft')
+  assert.equal((await one('select status from public.learning_flashcards where id=$1', [packageCard.id])).status, 'draft')
+  await as('authenticated', admin, null, async () => {
+    await db.query(`insert into public.learning_question_keys(question_id,correct_index,explanation)
+      values ($1,1,'Chia cả hai vế cho 7, x = 2.')`, [packageQuestion.id])
+    await db.query(`insert into public.learning_exercise_keys(exercise_id,solution)
+      values ($1,$2)`, [packageExercise.id, 'Chia hai vế cho 7 để được x = 2.\nĐáp số: x = 2'])
+  })
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query('select public.admin_publish_learning_package($1)', [manifest.id])), '22023')
+  const wrongPayload = { ...packagePayload, version: 2,
+    quiz: [{ ...packagePayload.quiz[0], correct: 2 }] }
+  const wrongManifest = await as('authenticated', admin, null, () => one(
+    `insert into public.learning_draft_packages(package_key,version,topic_id,lesson_id,quiz_id,
+      card_ids,question_ids,exercise_ids,lesson_body,preview_payload)
+      values ('b1-package-test',2,$1,$2,$3,array[$4]::uuid[],array[$5]::uuid[],array[$6]::uuid[],$7,$8::jsonb)
+      returning id`, [packageTopic.id, packageLesson.id, packageQuiz.id, packageCard.id,
+      packageQuestion.id, packageExercise.id, 'Nội dung có lời giải rõ ràng.', JSON.stringify(wrongPayload)]))
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query('select public.admin_publish_learning_package($1)', [wrongManifest.id])), '22023')
+  assert.equal((await one('select status from public.learning_topics where id=$1', [packageTopic.id])).status, 'draft')
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query("update public.learning_draft_packages set package_key='changed' where id=$1", [wrongManifest.id])), '42501')
+  const readyPayload = { ...packagePayload, version: 3 }
+  const readyManifest = await as('authenticated', admin, null, () => one(
+    `insert into public.learning_draft_packages(package_key,version,topic_id,lesson_id,quiz_id,
+      card_ids,question_ids,exercise_ids,lesson_body,preview_payload)
+      values ('b1-package-test',3,$1,$2,$3,array[$4]::uuid[],array[$5]::uuid[],array[$6]::uuid[],$7,$8::jsonb)
+      returning id`, [packageTopic.id, packageLesson.id, packageQuiz.id, packageCard.id,
+      packageQuestion.id, packageExercise.id, 'Nội dung có lời giải rõ ràng.', JSON.stringify(readyPayload)]))
+  await as('authenticated', admin, null, () =>
+    db.query('select public.admin_publish_learning_package($1)', [readyManifest.id]))
+  for (const [table, id] of [
+    ['learning_topics', packageTopic.id], ['learning_lessons', packageLesson.id],
+    ['learning_flashcards', packageCard.id], ['learning_questions', packageQuestion.id],
+    ['learning_exercises', packageExercise.id], ['learning_quizzes', packageQuiz.id],
+    ['learning_draft_packages', readyManifest.id],
+  ]) assert.equal((await one(`select status from public.${table} where id=$1`, [id])).status, 'published')
+  await reject(() => as('authenticated', admin, null, () =>
+    db.query('select public.admin_publish_learning_package($1)', [readyManifest.id])), '22023')
 
   phase = 'assignment and suspension'
   await as('authenticated', admin, null, () =>

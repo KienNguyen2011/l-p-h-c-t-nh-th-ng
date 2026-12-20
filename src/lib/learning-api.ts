@@ -4,11 +4,19 @@ export interface LearningTopic { id: string; code: string; title: string; summar
 export interface LearningLesson { id: string; topic_id: string; title: string; summary: string; body: string; estimated_minutes: number; sort_order: number }
 export interface LessonProgress { profile_id: string; lesson_id: string; status: 'in_progress' | 'completed' | 'review'; started_at: string; completed_at: string | null; updated_at: string }
 export interface LearningFlashcard { id: string; lesson_id: string; front: string; back: string; sort_order: number }
-export interface LearningExercise { id: string; lesson_id: string; title: string; problem: string; difficulty: 'CB' | 'TH' | 'VD' | 'NC' }
+export type ExerciseResponseType = 'essay' | 'short_answer'
+export const exerciseResponseLabels: Record<ExerciseResponseType, string> = {
+  essay: 'Tự luận', short_answer: 'Trả lời ngắn',
+}
+export interface LearningExercise { id: string; lesson_id: string; title: string; problem: string; response_type: ExerciseResponseType; difficulty: 'CB' | 'TH' | 'VD' | 'NC' }
 export interface ExerciseSubmission { id: string; profile_id: string; exercise_id: string; answer_text: string; submitted_at: string; score: number | null; teacher_feedback: string | null }
 export interface ExerciseReview { problem: string; answer_text: string; solution: string; score: number | null; teacher_feedback: string | null; submitted_at: string }
-export interface LearningQuiz { id: string; topic_id: string; title: string; recommended_minutes: 10 | 15 | 20 }
-export interface LearningQuestion { id: string; topic_id: string; stem: string; options: string[]; difficulty: 'CB' | 'TH' | 'VD' | 'NC' }
+export type QuizKind = 'practice' | 'topic_test' | 'diagnostic'
+export const quizKindLabels: Record<QuizKind, string> = {
+  practice: 'Luyện tập', topic_test: 'Kiểm tra cuối chuyên đề', diagnostic: 'Đánh giá đầu vào',
+}
+export interface LearningQuiz { id: string; topic_id: string; title: string; quiz_kind: QuizKind; recommended_minutes: 10 | 15 | 20 }
+export interface LearningQuestion { id: string; topic_id: string; stem: string; options: string[]; question_type: 'multiple_choice' | 'true_false'; difficulty: 'CB' | 'TH' | 'VD' | 'NC' }
 export interface LearningAssignment { id: string; profile_id: string; quiz_id: string; due_at: string | null; teacher_note: string; created_at: string }
 export interface LearningAttempt { id: string; profile_id: string; quiz_id: string; status: 'in_progress' | 'submitted'; score: number | null; correct_count: number | null; total_count: number | null; started_at: string; submitted_at: string | null }
 export interface StudentMistake { profile_id: string; question_id: string; wrong_count: number; next_review_at: string | null; improved_at: string | null }
@@ -24,9 +32,9 @@ export async function getLearningCatalog(profileId: string) {
     client.from('learning_lessons').select('id,topic_id,title,summary,body,estimated_minutes,sort_order').order('sort_order'),
     client.from('lesson_progress').select('profile_id,lesson_id,status,started_at,completed_at,updated_at').eq('profile_id', profileId),
     client.from('learning_flashcards').select('id,lesson_id,front,back,sort_order').order('sort_order'),
-    client.from('learning_exercises').select('id,lesson_id,title,problem,difficulty').order('created_at'),
+    client.from('learning_exercises').select('id,lesson_id,title,problem,response_type,difficulty').order('created_at'),
     client.from('learning_exercise_submissions').select('id,profile_id,exercise_id,answer_text,submitted_at,score,teacher_feedback').eq('profile_id', profileId).order('submitted_at', { ascending: false }),
-    client.from('learning_quizzes').select('id,topic_id,title,recommended_minutes').order('created_at'),
+    client.from('learning_quizzes').select('id,topic_id,title,quiz_kind,recommended_minutes').order('created_at'),
     client.from('learning_assignments').select('id,profile_id,quiz_id,due_at,teacher_note,created_at').eq('profile_id', profileId).order('created_at', { ascending: false }),
     client.from('learning_attempts').select('id,profile_id,quiz_id,status,score,correct_count,total_count,started_at,submitted_at').eq('profile_id', profileId).order('started_at', { ascending: false }),
     client.from('student_mistakes').select('profile_id,question_id,wrong_count,next_review_at,improved_at').eq('profile_id', profileId),
@@ -62,7 +70,7 @@ export async function getQuizQuestions(quizId: string): Promise<LearningQuestion
   if (itemError) throw itemError
   if (!items?.length) throw new Error('Bài luyện tập chưa có câu hỏi đã duyệt.')
   const { data: questions, error: questionError } = await client.from('learning_questions')
-    .select('id,topic_id,stem,options,difficulty').in('id', items.map((item) => item.question_id))
+    .select('id,topic_id,stem,options,question_type,difficulty').in('id', items.map((item) => item.question_id))
   if (questionError) throw questionError
   const byId = new Map((questions ?? []).map((question) => [question.id, question as LearningQuestion]))
   const ordered = items.map((item) => byId.get(item.question_id))

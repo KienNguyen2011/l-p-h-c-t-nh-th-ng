@@ -1,5 +1,6 @@
 export type DraftQuestion = { id: string; difficulty: 'CB' | 'TH' | 'VD' | 'NC'; kind: string;
-  stem: string; options: [string, string, string, string]; correct: number; solution: string }
+  stem: string; options: [string, string, string, string]; correct: number; solution: string;
+  estimatedMinutes?: number; errorPatterns: string[] }
 export type DraftExercise = { id: string; difficulty: DraftQuestion['difficulty']; kind: string;
   problem: string; steps: string[]; answer: string }
 export type DraftPackage = {
@@ -25,8 +26,8 @@ function list(value: unknown, label: string, min = 0): unknown[] {
   if (!Array.isArray(value) || value.length < min || value.length > 200) throw new Error(`${label} cần là danh sách hợp lệ.`)
   return value
 }
-function strings(value: unknown, label: string): string[] {
-  return list(value, label).map((item, index) => line(item, `${label} ${index + 1}`, 1000))
+function strings(value: unknown, label: string, min = 0): string[] {
+  return list(value, label, min).map((item, index) => line(item, `${label} ${index + 1}`, 1000))
 }
 function difficulty(value: unknown): DraftQuestion['difficulty'] {
   if (value !== 'CB' && value !== 'TH' && value !== 'VD' && value !== 'NC') throw new Error('Mức độ phải là CB, TH, VD hoặc NC.')
@@ -65,7 +66,7 @@ export function parseDraftPackage(text: string): DraftPackage {
   })
   const examples = list(data.examples ?? [], 'Ví dụ').map((item, index) => {
     const row = object(item)
-    return { problem: line(row.problem, `Ví dụ ${index + 1}`, 3000), steps: strings(row.steps, `Bước ví dụ ${index + 1}`), answer: line(row.answer, `Đáp số ví dụ ${index + 1}`, 1000) }
+    return { problem: line(row.problem, `Ví dụ ${index + 1}`, 3000), steps: strings(row.steps, `Bước ví dụ ${index + 1}`, 1), answer: line(row.answer, `Đáp số ví dụ ${index + 1}`, 1000) }
   })
   const commonErrors = list(data.commonErrors ?? [], 'Lỗi thường gặp').map((item, index) => {
     const row = object(item)
@@ -88,9 +89,17 @@ export function parseDraftPackage(text: string): DraftPackage {
       throw new Error(`Câu ${questionId} phải có bốn đáp án khác nhau.`)
     if (!Number.isInteger(row.correct) || Number(row.correct) < 0 || Number(row.correct) > 3)
       throw new Error(`Câu ${questionId} cần chỉ số đáp án đúng từ 0 đến 3.`)
+    const estimatedMinutes = row.estimatedMinutes === undefined ? undefined : Number(row.estimatedMinutes)
+    if (estimatedMinutes !== undefined && (!Number.isInteger(estimatedMinutes) || estimatedMinutes < 1 || estimatedMinutes > 15))
+      throw new Error(`Câu ${questionId} cần thời gian dự kiến từ 1 đến 15 phút.`)
+    const errorPatterns = row.errorPatterns === undefined ? [] : strings(row.errorPatterns, `Lỗi thường gặp câu ${questionId}`)
+    if (errorPatterns.length > 5) throw new Error(`Câu ${questionId} chỉ nhận tối đa năm lỗi thường gặp.`)
+    const solution = line(row.solution, `Lời giải câu ${questionId}`, 6000, 10)
+    if (solution.length + errorPatterns.join('; ').length + 20 > 6000)
+      throw new Error(`Lời giải và lỗi thường gặp câu ${questionId} vượt giới hạn.`)
     return { id: questionId, kind: line(row.kind, 'Dạng bài', 150), difficulty: difficulty(row.difficulty),
       stem: line(row.stem, `Đề câu ${questionId}`, 3000, 5), options: options as DraftQuestion['options'],
-      correct: Number(row.correct), solution: line(row.solution, `Lời giải câu ${questionId}`, 6000, 10) }
+      correct: Number(row.correct), solution, estimatedMinutes, errorPatterns }
   })
   if (quiz.length > 50) throw new Error('Một bài trắc nghiệm chỉ nhận tối đa 50 câu. Hãy chia gói nhỏ hơn.')
   if (new Set(quiz.map((item) => item.stem.toLocaleLowerCase('vi'))).size !== quiz.length)
@@ -100,7 +109,7 @@ export function parseDraftPackage(text: string): DraftPackage {
     const exerciseId = line(row.id, `Mã bài ${index + 1}`, 100)
     if (ids.has(exerciseId)) throw new Error(`Trùng mã ${exerciseId} trong tệp.`)
     ids.add(exerciseId)
-    const steps = strings(row.steps, `Bước giải ${exerciseId}`)
+    const steps = strings(row.steps, `Bước giải ${exerciseId}`, 1)
     const answer = line(row.answer, `Đáp số ${exerciseId}`, 2000)
     if (`${steps.join('\n')}\nĐáp số: ${answer}`.length > 8000) throw new Error(`Lời giải bài ${exerciseId} vượt giới hạn 8.000 ký tự.`)
     return { id: exerciseId, kind: line(row.kind, 'Dạng bài tập', 150), difficulty: difficulty(row.difficulty),

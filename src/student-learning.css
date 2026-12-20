@@ -31,6 +31,9 @@
 .learning-question label { display: flex; align-items: start; gap: 10px; padding: 10px; border-radius: 10px; cursor: pointer; }
 .learning-question label:has(input:checked) { background: #f0eeff; }
 .learning-question input { accent-color: #6962d4; margin-top: 4px; }
+.learning-answer-label { display: grid; gap: 8px; margin: 16px 0 8px; font-weight: 700; }
+.learning-answer-label :is(input, textarea) { box-sizing: border-box; width: 100%; border: 1px solid #dcd9f5; border-radius: 10px; padding: 12px 14px; font: inherit; color: #373958; background: #fff; }
+.learning-answer-label :is(input, textarea):focus-visible { outline: 2px solid #7770cf; outline-offset: 2px; }
 .learning-question-result { background: #fbfaff; }
 .learning-explanation { border-left: 3px solid #7770db; padding: 8px 12px; margin-top: 12px; line-height: 1.6; white-space: pre-wrap; }
 .learning-score { display: flex; align-items: center; gap: 9px; padding: 15px; border-radius: 13px; background: #ecf8f2; color: #277053; font-weight: 800; }

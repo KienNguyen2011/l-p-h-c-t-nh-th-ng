@@ -3,8 +3,8 @@ import { BookOpen, CircleCheck, RotateCcw } from 'lucide-react'
 import { learningPlanByMinutes } from './config/learning-plan.config'
 import { LessonBody, MathText } from './components/MathText'
 import {
-  getExerciseReview, getLearningCatalog, getMistakeReview, getQuizQuestions, getQuizReview,
-  reviewFlashcard, setLessonProgress, startLearningQuiz, submitLearningExercise, submitLearningQuiz,
+  exerciseResponseLabels, getExerciseReview, getLearningCatalog, getMistakeReview, getQuizQuestions, getQuizReview,
+  quizKindLabels, reviewFlashcard, setLessonProgress, startLearningQuiz, submitLearningExercise, submitLearningQuiz,
   type ExerciseReview, type LearningQuestion, type LessonProgress, type MistakeReview, type QuizResult, type QuizReview,
 } from './lib/learning-api'
 import type { StudentBundle } from './lib/student-api'
@@ -248,12 +248,15 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
           {catalog.exercises.filter((exercise) => exercise.lesson_id === lesson.id).map((exercise) => <li key={exercise.id}>
             <button type="button" aria-current={selectedExercise?.id === exercise.id ? 'true' : undefined}
               onClick={() => { setLessonId(lesson.id); setExerciseId(exercise.id); setExerciseReview(null); setExerciseAnswer(''); setExerciseRequestId(crypto.randomUUID()) }}>
-              {exercise.title}<small>Mức {exercise.difficulty} · Tự luận ngắn</small></button></li>)}</ul></div>)}
+              {exercise.title}<small>Mức {exercise.difficulty} · {exerciseResponseLabels[exercise.response_type]}</small></button></li>)}</ul></div>)}
         {!catalog.exercises.some((exercise) => topicLessons.some((lesson) => lesson.id === exercise.lesson_id)) && <p>Chưa có bài tập đã duyệt.</p>}
-      </section><section className="student-panel">{selectedExercise ? <><span className="student-kicker">BÀI TẬP TỰ LUẬN</span>
+      </section><section className="student-panel">{selectedExercise ? <><span className="student-kicker">{selectedExercise.response_type === 'short_answer' ? 'TRẢ LỜI NGẮN' : 'BÀI TẬP TỰ LUẬN'}</span>
         <h2>{selectedExercise.title}</h2><p><MathText text={selectedExercise.problem} /></p>
-        <label className="learning-answer-label">Bài làm của em<textarea rows={8} maxLength={5000} value={exerciseAnswer}
-          onChange={(event) => setExerciseAnswer(event.target.value)} placeholder="Viết từng bước. Anh sẽ xem và chấm tay, không tự chấm bằng AI." /></label>
+        <label className="learning-answer-label">{selectedExercise.response_type === 'short_answer' ? 'Câu trả lời của em' : 'Bài làm của em'}
+          {selectedExercise.response_type === 'short_answer'
+            ? <input type="text" maxLength={300} value={exerciseAnswer} onChange={(event) => setExerciseAnswer(event.target.value)} placeholder="Viết đáp án ngắn, kèm đơn vị nếu cần." />
+            : <textarea rows={8} maxLength={5000} value={exerciseAnswer} onChange={(event) => setExerciseAnswer(event.target.value)} placeholder="Viết từng bước và kiểm tra điều kiện." />}</label>
+        <p className="student-footnote">Giáo viên sẽ xem và chấm tay. Điểm chưa có ngay sau khi nộp.</p>
         <button type="button" className="learning-primary" disabled={busy || !exerciseAnswer.trim()} onClick={() => void submitExercise()}>Nộp bài và xem lời giải tham khảo</button>
         {catalog.exerciseSubmissions.some((submission) => submission.exercise_id === selectedExercise.id) && <><h3>Bài em đã nộp</h3><ul className="learning-item-list">{catalog.exerciseSubmissions.filter((submission) => submission.exercise_id === selectedExercise.id).map((submission) =>
           <li key={submission.id}><button type="button" disabled={busy} onClick={() => void openExerciseSubmission(submission.id)}>
@@ -273,18 +276,20 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
             const last = catalog.attempts.find((attempt) => attempt.quiz_id === quiz.id && attempt.status === 'submitted')
             return <li key={quiz.id}><button type="button" disabled={busy} onClick={() => void beginQuiz(quiz.id)}>
               <span>{quiz.title} {assignedQuizIds.has(quiz.id) && <b>· Anh giao</b>}</span>
+              <small>{quizKindLabels[quiz.quiz_kind]}</small>
               <small>{quiz.recommended_minutes} phút dự kiến{last ? ` · Lần gần nhất ${last.score}/10` : ''}</small>
             </button></li>
           })}</ul> : <p>Chuyên đề này chưa có bài luyện tập đã duyệt.</p>}
         </> : <><button type="button" className="learning-back" onClick={() => { setAttemptId(''); setQuizId(''); setQuestions([]); setResult(null); setReview([]) }}>← Danh sách bài luyện tập</button>
           <h3>{catalog.quizzes.find((quiz) => quiz.id === quizId)?.title}</h3>
+          <p>{quizKindLabels[catalog.quizzes.find((quiz) => quiz.id === quizId)?.quiz_kind ?? 'practice']}</p>
           {result ? <><div className="learning-score" role="status"><CircleCheck size={24} /> Em đạt {result.score}/10 · {result.correct}/{result.total} câu đúng</div>
             <p>Đáp án và lời giải chỉ hiện sau khi em đã nộp toàn bộ bài.</p>
             {review.map((item, index) => <QuestionReview key={item.question_id} item={item} number={index + 1} />)}
             <button className="learning-primary" type="button" disabled={busy} onClick={() => void beginQuiz(quizId)}><RotateCcw size={16} /> Luyện lại bài này</button>
           </> : <><p>Chọn một đáp án cho mỗi câu. Em có thể bỏ qua câu khó rồi nộp bài.</p>
             {questions.map((question, index) => <fieldset className="learning-question" key={question.id}>
-              <legend>Câu {index + 1} · {question.difficulty}</legend><p><MathText text={question.stem} /></p>
+              <legend>Câu {index + 1} · {question.question_type === 'true_false' ? 'Đúng/Sai' : 'Chọn đáp án'} · {question.difficulty}</legend><p><MathText text={question.stem} /></p>
               {question.options.map((option, optionIndex) => <label key={optionIndex}>
                 <input type="radio" name={`question-${question.id}`} checked={answers[question.id] === optionIndex}
                   onChange={() => setAnswers((current) => ({ ...current, [question.id]: optionIndex }))} />

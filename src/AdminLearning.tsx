@@ -5,7 +5,7 @@ import AdminExerciseGrading from './AdminExerciseGrading'
 import AdminLearningImport from './AdminLearningImport'
 import { requireSupabase } from './lib/supabase'
 import { listStudentProfiles, type StudentProfileRow } from './lib/student-api'
-import type { LearningFlashcard, LearningLesson, LearningQuestion, LearningQuiz, LearningTopic } from './lib/learning-api'
+import { quizKindLabels, type LearningFlashcard, type LearningLesson, type LearningQuestion, type LearningQuiz, type LearningTopic, type QuizKind } from './lib/learning-api'
 import './admin-learning.css'
 
 type Status = 'draft' | 'published' | 'retired'
@@ -71,6 +71,7 @@ export default function AdminLearning() {
   const [questionTopic, setQuestionTopic] = useState('')
   const [questionLesson, setQuestionLesson] = useState('')
   const [questionStem, setQuestionStem] = useState('')
+  const [questionType, setQuestionType] = useState<'multiple_choice' | 'true_false'>('multiple_choice')
   const [options, setOptions] = useState(['', '', '', ''])
   const [correctIndex, setCorrectIndex] = useState(0)
   const [explanation, setExplanation] = useState('')
@@ -79,6 +80,7 @@ export default function AdminLearning() {
   const [mathVerified, setMathVerified] = useState(false)
   const [quizTopic, setQuizTopic] = useState('')
   const [quizTitle, setQuizTitle] = useState('')
+  const [quizKind, setQuizKind] = useState<QuizKind>('practice')
   const [quizMinutes, setQuizMinutes] = useState<10 | 15 | 20>(10)
   const [quizQuestionIds, setQuizQuestionIds] = useState<string[]>([])
   const [assignmentProfile, setAssignmentProfile] = useState('')
@@ -111,22 +113,23 @@ export default function AdminLearning() {
     const key = catalog?.keys.find((item) => item.question_id === question.id)
     setTab('questions'); setQuestionId(question.id); setQuestionTopic(question.topic_id)
     setQuestionLesson(question.lesson_id ?? ''); setQuestionStem(question.stem)
-    setOptions(question.options); setDifficulty(question.difficulty)
+    setQuestionType(question.question_type); setOptions(question.question_type === 'true_false' ? ['Đúng', 'Sai', '', ''] : question.options); setDifficulty(question.difficulty)
     setCorrectIndex(key?.correct_index ?? 0); setExplanation(key?.explanation ?? '')
     setSourceNote(key?.source_note ?? ''); setMathVerified(false)
   }
 
   async function saveQuestion() {
-    const normalized = options.map((option) => option.trim())
-    if (normalized.some((option) => !option) || new Set(normalized.map((option) => option.toLocaleLowerCase('vi'))).size !== 4) {
-      throw new Error('Cần bốn lựa chọn khác nhau và không rỗng.')
+    const normalized = questionType === 'true_false' ? ['Đúng', 'Sai'] : options.map((option) => option.trim())
+    if (normalized.some((option) => !option) || new Set(normalized.map((option) => option.toLocaleLowerCase('vi'))).size !== normalized.length) {
+      throw new Error('Các lựa chọn phải khác nhau và không được để trống.')
     }
+    if (correctIndex >= normalized.length) throw new Error('Đáp án đúng không hợp lệ.')
     if (questionLesson && catalog?.lessons.find((lesson) => lesson.id === questionLesson)?.topic_id !== questionTopic) {
       throw new Error('Bài học và câu hỏi phải cùng chuyên đề.')
     }
     const client = requireSupabase()
     const payload = { topic_id: questionTopic, lesson_id: questionLesson || null,
-      stem: questionStem.trim(), options: normalized, difficulty, estimated_seconds: 90, tags: [] }
+      stem: questionStem.trim(), options: normalized, question_type: questionType, difficulty, estimated_seconds: 90, tags: [] }
     let id = questionId
     if (id) {
       check((await client.from('learning_questions').update(payload).eq('id', id)).error)
@@ -148,8 +151,9 @@ export default function AdminLearning() {
   const savedQuestionKey = catalog?.keys.find((item) => item.question_id === questionId)
   const questionNeedsSave = !savedQuestion || !savedQuestionKey ||
     savedQuestion.topic_id !== questionTopic || (savedQuestion.lesson_id ?? '') !== questionLesson ||
-    savedQuestion.stem !== questionStem.trim() || savedQuestion.difficulty !== difficulty ||
-    savedQuestion.options.some((value, index) => value !== options[index].trim()) ||
+    savedQuestion.stem !== questionStem.trim() || savedQuestion.difficulty !== difficulty || savedQuestion.question_type !== questionType ||
+    savedQuestion.options.length !== (questionType === 'true_false' ? 2 : 4) ||
+    savedQuestion.options.some((value, index) => value !== (questionType === 'true_false' ? ['Đúng', 'Sai'][index] : options[index].trim())) ||
     savedQuestionKey.correct_index !== correctIndex ||
     savedQuestionKey.explanation !== explanation.trim() ||
     savedQuestionKey.source_note !== sourceNote.trim()
@@ -224,18 +228,19 @@ export default function AdminLearning() {
         <label>Chuyên đề<select required value={questionTopic} onChange={(event) => { setQuestionTopic(event.target.value); setQuestionLesson(''); setMathVerified(false) }}><option value="">Chọn chuyên đề</option>{catalog.topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.code} · {topic.title}</option>)}</select></label>
         <label>Bài học liên quan<select value={questionLesson} onChange={(event) => { setQuestionLesson(event.target.value); setMathVerified(false) }}><option value="">Chưa gắn bài học</option>{catalog.lessons.filter((lesson) => lesson.topic_id === questionTopic).map((lesson) => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></label>
         <label>Đề bài<textarea required rows={4} value={questionStem} onChange={(event) => { setQuestionStem(event.target.value); setMathVerified(false) }} /></label>
-        {options.map((option, index) => <label key={index}>Lựa chọn {index + 1}<input required value={option} onChange={(event) => { setOptions((current) => current.map((value, at) => at === index ? event.target.value : value)); setMathVerified(false) }} /></label>)}
-        <label>Đáp án đúng<select value={correctIndex} onChange={(event) => { setCorrectIndex(Number(event.target.value)); setMathVerified(false) }}>{[0, 1, 2, 3].map((index) => <option key={index} value={index}>Lựa chọn {index + 1}</option>)}</select></label>
+        <label>Loại câu hỏi<select value={questionType} onChange={(event) => { setQuestionType(event.target.value as typeof questionType); setCorrectIndex(0); setMathVerified(false) }}><option value="multiple_choice">Trắc nghiệm 4 lựa chọn</option><option value="true_false">Đúng/Sai</option></select></label>
+        {questionType === 'multiple_choice' ? options.map((option, index) => <label key={index}>Lựa chọn {index + 1}<input required value={option} onChange={(event) => { setOptions((current) => current.map((value, at) => at === index ? event.target.value : value)); setMathVerified(false) }} /></label>) : <p>Học sinh sẽ chọn Đúng hoặc Sai cho mệnh đề trong đề bài.</p>}
+        <label>Đáp án đúng<select value={correctIndex} onChange={(event) => { setCorrectIndex(Number(event.target.value)); setMathVerified(false) }}>{(questionType === 'true_false' ? [0, 1] : [0, 1, 2, 3]).map((index) => <option key={index} value={index}>{questionType === 'true_false' ? ['Đúng', 'Sai'][index] : `Lựa chọn ${index + 1}`}</option>)}</select></label>
         <label>Mức độ<select value={difficulty} onChange={(event) => { setDifficulty(event.target.value as typeof difficulty); setMathVerified(false) }}><option>CB</option><option>TH</option><option>VD</option><option>NC</option></select></label>
         <label>Lời giải độc lập<textarea required rows={6} value={explanation} onChange={(event) => { setExplanation(event.target.value); setMathVerified(false) }} /></label>
         <label>Ghi chú nguồn tham khảo nội bộ<textarea value={sourceNote} onChange={(event) => { setSourceNote(event.target.value); setMathVerified(false) }} placeholder="Ví dụ: S02, chủ đề toán chữ số; đề và số liệu tự biên soạn" /></label>
         <button className="admin-primary" disabled={busy} type="submit">Lưu nháp</button>
-      </form>{questionId && <div className="admin-learning-approval">{questionNeedsSave && <p>Lưu nháp sau khi sửa rồi mới xác nhận kiểm chứng.</p>}<label><input type="checkbox" checked={mathVerified} disabled={busy || questionNeedsSave} onChange={(event) => setMathVerified(event.target.checked)} /> Tôi đã giải lại, kiểm tra bốn lựa chọn, điều kiện và lời giải.</label>
+      </form>{questionId && <div className="admin-learning-approval">{questionNeedsSave && <p>Lưu nháp sau khi sửa rồi mới xác nhận kiểm chứng.</p>}<label><input type="checkbox" checked={mathVerified} disabled={busy || questionNeedsSave} onChange={(event) => setMathVerified(event.target.checked)} /> Tôi đã giải lại, kiểm tra đáp án, điều kiện và lời giải.</label>
         <button type="button" className="admin-primary" disabled={busy || questionNeedsSave || !mathVerified || savedQuestion?.status !== 'draft'} onClick={() => void run(async () => {
           check((await requireSupabase().rpc('admin_publish_question', { p_question_id: questionId })).error)
           setMathVerified(false); setQuestionId('')
         }, 'Đã duyệt câu hỏi. Nội dung và đáp án không còn sửa trực tiếp.')}>Duyệt câu hỏi</button></div>}</section>
-      <section className="v2-panel"><h2>Ngân hàng câu hỏi</h2><ul className="admin-learning-list">{catalog.questions.map((question) => <li key={question.id}><div><strong>{question.stem}</strong><small>{catalog.topics.find((topic) => topic.id === question.topic_id)?.code} · {question.difficulty} · {question.status}</small></div>
+      <section className="v2-panel"><h2>Ngân hàng câu hỏi</h2><ul className="admin-learning-list">{catalog.questions.map((question) => <li key={question.id}><div><strong>{question.stem}</strong><small>{catalog.topics.find((topic) => topic.id === question.topic_id)?.code} · {question.question_type === 'true_false' ? 'Đúng/Sai' : '4 lựa chọn'} · {question.difficulty} · {question.status}</small></div>
         {question.status === 'draft' && <button type="button" className="admin-secondary" onClick={() => editQuestion(question)}>Sửa/duyệt</button>}</li>)}</ul></section></div>}
 
     {tab === 'quizzes' && <div className="admin-learning-grid"><section className="v2-panel"><h2>Tạo bài luyện tập nháp</h2>
@@ -243,7 +248,7 @@ export default function AdminLearning() {
         if (!quizQuestionIds.length) throw new Error('Chọn ít nhất một câu đã duyệt.')
         const client = requireSupabase()
         const { data, error: insertError } = await client.from('learning_quizzes').insert({
-          topic_id: quizTopic, title: quizTitle.trim(), recommended_minutes: quizMinutes,
+          topic_id: quizTopic, title: quizTitle.trim(), quiz_kind: quizKind, recommended_minutes: quizMinutes,
         }).select('id').single()
         check(insertError)
         check((await client.from('learning_quiz_items').insert(quizQuestionIds.map((id, index) => ({
@@ -253,12 +258,13 @@ export default function AdminLearning() {
       }, 'Đã tạo bài luyện tập nháp. Kiểm tra lần cuối rồi duyệt.') }}>
         <label>Chuyên đề<select required value={quizTopic} onChange={(event) => { setQuizTopic(event.target.value); setQuizQuestionIds([]) }}><option value="">Chọn chuyên đề</option>{catalog.topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.code} · {topic.title}</option>)}</select></label>
         <label>Tên bài<input required value={quizTitle} onChange={(event) => setQuizTitle(event.target.value)} /></label>
+        <label>Loại bài<select value={quizKind} onChange={(event) => setQuizKind(event.target.value as QuizKind)}>{(Object.keys(quizKindLabels) as QuizKind[]).map((kind) => <option key={kind} value={kind}>{quizKindLabels[kind]}</option>)}</select></label>
         <label>Thời lượng gợi ý<select value={quizMinutes} onChange={(event) => setQuizMinutes(Number(event.target.value) as 10 | 15 | 20)}><option value={10}>10 phút</option><option value={15}>15 phút</option><option value={20}>20 phút</option></select></label>
         <fieldset className="admin-learning-choices"><legend>Câu đã duyệt</legend>{catalog.questions.filter((question) => question.topic_id === quizTopic && question.status === 'published').map((question) =>
           <label key={question.id}><input type="checkbox" checked={quizQuestionIds.includes(question.id)} onChange={(event) => setQuizQuestionIds((current) => event.target.checked ? [...current, question.id] : current.filter((id) => id !== question.id))} /> {question.stem}</label>)}
           {!catalog.questions.some((question) => question.topic_id === quizTopic && question.status === 'published') && <p>Chưa có câu đã duyệt trong chuyên đề.</p>}</fieldset>
         <button className="admin-primary" disabled={busy || !quizQuestionIds.length} type="submit">Lưu bài nháp</button>
-      </form></section><section className="v2-panel"><h2>Bài luyện tập</h2><ul className="admin-learning-list">{catalog.quizzes.map((quiz) => <li key={quiz.id}><div><strong>{quiz.title}</strong><small>{quiz.recommended_minutes} phút · {catalog.quizItems.filter((item) => item.quiz_id === quiz.id).length} câu · {quiz.status}</small></div>
+      </form></section><section className="v2-panel"><h2>Bài luyện tập</h2><ul className="admin-learning-list">{catalog.quizzes.map((quiz) => <li key={quiz.id}><div><strong>{quiz.title}</strong><small>{quizKindLabels[quiz.quiz_kind]} · {quiz.recommended_minutes} phút · {catalog.quizItems.filter((item) => item.quiz_id === quiz.id).length} câu · {quiz.status}</small></div>
         {quiz.status === 'draft' && <button type="button" className="admin-secondary" disabled={busy} onClick={() => void run(async () => {
           check((await requireSupabase().rpc('admin_publish_quiz', { p_quiz_id: quiz.id })).error)
         }, 'Đã xuất bản bài luyện tập. Câu hỏi và đáp án đã được khóa phiên bản.')}>Duyệt bài</button>}</li>)}</ul></section></div>}
@@ -291,7 +297,7 @@ export default function AdminLearning() {
               event.target.checked ? [...current, profile.id] : current.filter((id) => id !== profile.id))} /> {profile.student_code} · {profile.nickname}
           </label>)}</fieldset>}
         {assignmentAudience === 'all' && <p>Sẽ giao cho {catalog.profiles.filter((profile) => profile.status === 'active').length} học sinh đang hoạt động; bài đã giao trước đó được giữ nguyên.</p>}
-        <label>Bài luyện tập đã duyệt<select required value={assignmentQuiz} onChange={(event) => setAssignmentQuiz(event.target.value)}><option value="">Chọn bài</option>{catalog.quizzes.filter((quiz) => quiz.status === 'published').map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.title} · {quiz.recommended_minutes} phút</option>)}</select></label>
+        <label>Bài luyện tập đã duyệt<select required value={assignmentQuiz} onChange={(event) => setAssignmentQuiz(event.target.value)}><option value="">Chọn bài</option>{catalog.quizzes.filter((quiz) => quiz.status === 'published').map((quiz) => <option key={quiz.id} value={quiz.id}>{quizKindLabels[quiz.quiz_kind]} · {quiz.title} · {quiz.recommended_minutes} phút</option>)}</select></label>
         <label>Hạn gợi ý (có thể bỏ trống)<input type="datetime-local" value={assignmentDue} onChange={(event) => setAssignmentDue(event.target.value)} /></label>
         <label>Lời nhắn của anh<textarea value={assignmentNote} onChange={(event) => setAssignmentNote(event.target.value)} /></label>
         <button className="admin-primary" disabled={busy} type="submit">Giao bài</button>
