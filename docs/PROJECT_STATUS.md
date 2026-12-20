@@ -1,5 +1,13 @@
 # Trạng thái dự án K12
 
+## Cập nhật 20/12/2026: kiểm duyệt học liệu và cổng V3
+
+- `main`/Vercel Production vẫn phục vụ V2 `c012dd5`; Supabase K12 Production mới có ba migration V2. Chưa merge/deploy V3, chưa chạy migration V3 Production, chưa nhập nội dung Production. Vercel project/biến Production và Supabase project `aefwauddlaywblmnthhg` đã xác minh; K11 không bị tác động.
+- Đã rà 15 gói nháp đang dùng: 10 chuyên đề, 15 bài, 90 flashcard, 138 câu trắc nghiệm, 40 tự luận; 41 CB/67 TH/30 VD cho trắc nghiệm, 17 TH/23 VD cho tự luận. 16 script kiểm chứng đạt, không tìm thấy đề trùng giữa các gói. Bổ sung 52 công thức KaTeX trong nội dung local bị ignore; preview A4 trên Chrome 390 px không lỗi/tràn ngang. Bài A5 có hình parabol nguyên bản, đã kiểm tra Chrome 390 px. Bốn blueprint đánh giá chỉ là bản tham chiếu, chưa thành quiz. G1–G5/M1/E1 và phần lớn N0 còn thiếu; giáo viên chưa duyệt gói nào để xuất bản. [Danh mục kiểm duyệt](./V3_CONTENT_REVIEW_INDEX.md).
+- Đã quét dấu hiệu phạm vi trên 13 PDF/1.040 trang; chưa kiểm chứng mọi bài trong PDF và không chép nguyên văn nguồn. Supabase Local riêng ở 55321 đã nhận đủ 15 gói qua CMS dưới dạng draft, đối chiếu 10/15/90/138/40 và khóa đáp án. Học sinh giả không thấy draft. Chỉ trên Local đã mô phỏng duyệt A4 để thử bài giảng, thẻ, quiz, tự luận, điểm/lời giải sau nộp và tiến độ điện thoại. Hình minh họa A5 đã xem trước, còn hình học G1–G5 chưa có gói để thử.
+- Backup mới nhất `k12-pre-v3-20261220T142154Z.dump` (SHA256 `A5D96E90075AEF7BDB305AC30A543E39EEB3F00CC36A80994405461FC5C7DB44`) khôi phục riêng thành công. Dữ liệu V1/V2/Auth nguồn và bản restore cùng 29 Auth user, 1 Admin, 36 khảo sát, 28 hồ sơ và fingerprint khớp; bảy migration V3 `000004`–`000010` dry run trên restore, fingerprint V1/V2 không đổi sau từng file. Production vẫn đang nhận học sinh mới nên cần backup lại sát lúc phát hành. [Cổng Production V3](./V3_PRODUCTION_GATE.md).
+- Hai tài khoản giả `TEST_K12_V2_A/B` ở Production vẫn pending, chưa liên kết khảo sát thật; luồng đổi mật khẩu, khóa/mở và RLS giữa hai học sinh trên Production chưa xác nhận. Kiểm thử tương ứng với dữ liệu giả trên Local/CI đã đạt. [Báo cáo kiểm thử](./TEST_REPORT.md).
+
 ## Cập nhật 19/12/2026: nhánh V3
 
 - Nhánh `feature/learning-platform-v3` đã nhận V2 qua merge `03bc8ca`; [CI Supabase Local của merge](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/50504994720) đạt. `main`/Vercel Production vẫn ở V2 `c012dd5`; các migration V3 04–10 chưa chạy Production.

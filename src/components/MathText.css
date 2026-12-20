@@ -1,0 +1,10 @@
+.k12-math-block { display: block; max-width: 100%; overflow-x: auto; margin: 12px 0; }
+.k12-math-inline { max-width: 100%; }
+.k12-math-error { color: #ae3d5e; font-weight: 700; }
+.k12-math-figure { max-width: 380px; margin: 18px auto; padding: 10px; border: 1px solid #e5e2f4; border-radius: 14px; background: #faf9ff; text-align: center; }
+.k12-math-figure svg { display: block; width: 100%; height: auto; }
+.k12-math-figure text { fill: #45476d; font: 12px sans-serif; }
+.k12-math-figure figcaption { color: #595c7d; font-size: 13px; line-height: 1.5; }
+.k12-graph-axis { stroke: #7a7c9d; stroke-width: 1.5; fill: none; }
+.k12-graph-curve { stroke: #635cc9; stroke-width: 2.8; fill: none; }
+.k12-graph-point { fill: #d7537a; }

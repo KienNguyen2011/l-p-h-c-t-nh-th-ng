@@ -14,9 +14,6 @@
 .student-lesson-body { line-height: 1.7; color: #414463; overflow-wrap: anywhere; }
 .student-lesson-body h3, .student-lesson-body h4 { color: #343658; margin: 23px 0 6px; }
 .student-lesson-body p { white-space: pre-wrap; }
-.k12-math-block { display: block; max-width: 100%; overflow-x: auto; margin: 12px 0; }
-.k12-math-inline { max-width: 100%; }
-.k12-math-error { color: #ae3d5e; font-weight: 700; }
 .learning-primary, .learning-back { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 11px; padding: 11px 15px; background: #6660cc; color: white; font: inherit; font-weight: 700; cursor: pointer; margin: 10px 0; }
 .learning-primary:disabled { opacity: .6; cursor: progress; }
 .learning-back { background: transparent; color: #615fc0; padding-left: 0; }

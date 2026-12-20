@@ -1,5 +1,19 @@
 # Báo cáo kiểm thử K12
 
+## Bổ sung 20/12/2026: cổng nội dung và phát hành V3
+
+| Hạng mục | Kết quả |
+| --- | --- |
+| Nội dung local | 15 JSON dùng được qua parser; 16 script kiểm chứng đạt, không trùng đề giữa gói. 52 công thức KaTeX hợp lệ. Bốn blueprint có 8 câu/bản, CB–VD, thời lượng 10/15 phút; chưa phải bài giao. |
+| Supabase Local + CMS | Nhập qua giao diện đủ 15 gói, 10 chuyên đề, 15 bài, 90 thẻ, 138 câu + key, 40 tự luận + key, 15 quiz và 138 quiz item. Tất cả ban đầu `draft`, học sinh giả không thấy. Một gói A4 được mô phỏng duyệt **chỉ trên Local** để thử học sinh. |
+| Trình duyệt học sinh | Chrome 390 px: mở bài A4, tiến độ, flashcard, tự luận, nộp quiz và nhận chấm điểm/lời giải sau nộp; đáp án quiz không hiện trước nộp; không tràn ngang. CMS xem trước bản A4 mới có 3 công thức KaTeX, 0 lỗi hiển thị; hình parabol nguyên bản của A5 hiển thị đúng nét và nhãn. Hình học G1–G5 chưa có gói thật để thử. |
+| PDF tham khảo | Quét đủ 13 PDF/1.040 trang để tìm dấu hiệu mạch kiến thức; không xác nhận mọi định lý/câu hỏi của nguồn. Không nhập PDF vào database hay Git. |
+| Backup/restore thật | Backup mới nhất `20261220T142154Z`, 226.083 byte, SHA256 `A5D96E90075AEF7BDB305AC30A543E39EEB3F00CC36A80994405461FC5C7DB44`. Restore riêng đạt; 29 Auth user/identity, 1 Admin, 36 khảo sát, 1 cấu hình, 28 hồ sơ; fingerprint Auth/V1/V2 nguồn và bản restore khớp. |
+| Dry run migration V3 | Bảy file `000004`–`000010` chạy tuần tự **trên bản restore local**; sau mỗi file dữ liệu V1/V2 không đổi, FK hợp lệ, bảng học tập bật RLS. Kết thúc có 17 bảng V3 mới RLS. Không migration Production. |
+| Kiểm tra code | `npm run build`, `npm run lint`, `npm run test:v3-db`, `npm run test:v2-api` (12/12) và `npx tsx scripts/validate-v3-content.ts` đạt ở mốc này. CI commit mới cần xác nhận sau push. |
+
+Phạm vi còn thiếu: cloud staging tách biệt, smoke V3 trên Vercel Production, hai tài khoản V2 Production A/B chưa hoàn tất đổi mật khẩu và thử RLS; hình học G1–G5 chưa có bài; 15 gói chưa được giáo viên duyệt. Playwright hiện có 15/15 ca đạt sau chỉnh giao diện minh họa. Xem [cổng phát hành V3](./V3_PRODUCTION_GATE.md).
+
 ## Bổ sung 19/12/2026
 
 - Merge V2 vào nhánh V3 `03bc8ca` và [CI GitHub trên merge](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/50504994720) đạt. Với thay đổi V3 tiếp theo: `npm run build`, `npm run lint`, `npm run test:v3-db`, `npm run test:v2-api` (12/12), bốn bài test parser nhập JSON và Playwright **15/15** đạt trên máy. Playwright gồm giao bài cho nhóm, trạng thái bài học, lời giải sau nộp và màn 320px. CI Supabase Local của commit mới cần chạy để xác nhận migration 06 và RLS A/B thật.

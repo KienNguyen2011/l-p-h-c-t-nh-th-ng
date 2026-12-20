@@ -2,6 +2,8 @@
 
 **Trạng thái:** nhánh `feature/learning-platform-v3` đang phát triển. Chưa chạy migration V3 trên Supabase K12 Production, chưa merge `main`, chưa deploy Vercel Production và chưa xuất bản học liệu.
 
+**Kết quả kiểm tra mới ngày 20/12:** đã backup/restore K12 hiện thời, dry run đủ bảy migration V3, nhập 15 gói ở trạng thái draft vào Supabase Local và kiểm thử Chrome với học sinh giả. Số liệu Production và điều kiện phê duyệt mới nhất nằm ở [V3_PRODUCTION_GATE.md](./V3_PRODUCTION_GATE.md); các số liệu lịch sử phía dưới chỉ phản ánh mốc trước đó.
+
 ## Phạm vi và dữ liệu hiện có
 
 - Đúng repository `KienNguyen2011/l-p-h-c-t-nh-th-ng`, Supabase project `aefwauddlaywblmnthhg`, Vercel project `lophoctadao/l-p-h-c-t-nh-th-ng-dufb`. K11 không thuộc quy trình.

@@ -1,5 +1,7 @@
 param(
-  [string]$ConnectionFile = (Join-Path $PSScriptRoot '..\.local-k12\k12-db-url.txt')
+  [string]$ConnectionFile = (Join-Path $PSScriptRoot '..\.local-k12\k12-db-url.txt'),
+  [ValidateSet('v2', 'v3')]
+  [string]$Release = 'v2'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,7 +35,7 @@ if ((-not $direct -and -not $pooler) -or -not $password) {
 $backupDir = Join-Path $PSScriptRoot '..\.local-k12\backups'
 New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
 $backupDir = (Resolve-Path -LiteralPath $backupDir).Path
-$fileName = 'k12-pre-v2-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '.dump'
+$fileName = "k12-pre-$Release-" + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '.dump'
 $outputFile = Join-Path $backupDir $fileName
 
 $names = @('PGHOST', 'PGPORT', 'PGUSER', 'PGPASSWORD', 'PGDATABASE', 'PGSSLMODE')

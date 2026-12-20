@@ -1,10 +1,14 @@
 param(
   [Parameter(Mandatory = $true)]
   [string]$BackupFile,
-  [switch]$TestV2Migrations
+  [switch]$TestV2Migrations,
+  [switch]$TestV3Migrations
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TestV2Migrations -and $TestV3Migrations) {
+  throw 'Chỉ chọn một bộ migration để dry-run.'
+}
 if ($PSScriptRoot -match '[^\x00-\x7F]') {
   throw 'Hãy ánh xạ thư mục dự án sang ổ ASCII trước: subst K: "D:\lớp học tình thương"; sau đó chạy K:\scripts\restore-k12-backup-local.ps1.'
 }
@@ -174,6 +178,60 @@ select jsonb_build_object(
       ($v2 | ConvertTo-Json -Compress) + [Environment]::NewLine,
       [Text.UTF8Encoding]::new($false))
     Write-Output 'Dry-run ba migration V2 trên bản sao local đạt; hash dữ liệu V1/Auth giữ nguyên.'
+  }
+  if ($TestV3Migrations) {
+    $target = & (Join-Path $bin 'psql.exe') -X -h 127.0.0.1 -p $port -U postgres -d k12_restore_check -qAtc `
+      "select current_database() = 'k12_restore_check' and host(inet_server_addr()) = '127.0.0.1'"
+    if ($LASTEXITCODE -ne 0 -or $target.Trim() -ne 't') {
+      throw 'Dry-run V3 chỉ được chạy trên k12_restore_check tại 127.0.0.1.'
+    }
+    $dataSql = Join-Path $PSScriptRoot 'verify-k12-v2-data.sql'
+    $beforeData = & (Join-Path $bin 'psql.exe') -X -qAtf $dataSql
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($beforeData)) {
+      throw 'Không tạo được fingerprint V1/V2 trước dry-run.'
+    }
+    [IO.File]::WriteAllText((Join-Path $runDir 'v2-data-fingerprint.json'),
+      $beforeData.Trim() + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
+    $migrations = @(
+      '20261209000004_learning_platform.sql',
+      '20261209000005_learning_exercises.sql',
+      '20261209000006_lesson_progress.sql',
+      '20261209000007_true_false_questions.sql',
+      '20261209000008_learning_package_approval.sql',
+      '20261209000009_quiz_kind.sql',
+      '20261209000010_exercise_response_type.sql'
+    )
+    foreach ($fileName in $migrations) {
+      $migration = Join-Path $project "supabase\migrations\$fileName"
+      $migrationLog = Join-Path $runDir ($fileName + '.log')
+      & (Join-Path $bin 'psql.exe') -X -h 127.0.0.1 -p $port -U postgres -d k12_restore_check `
+        -v ON_ERROR_STOP=1 -f $migration > $migrationLog 2>&1
+      if ($LASTEXITCODE -ne 0) { throw "Migration V3 local thất bại: $fileName. Log chỉ ở thư mục local." }
+      $afterData = & (Join-Path $bin 'psql.exe') -X -qAtf $dataSql
+      if ($LASTEXITCODE -ne 0 -or $afterData.Trim() -cne $beforeData.Trim()) {
+        throw "Dữ liệu V1/V2 thay đổi sau migration local: $fileName."
+      }
+      $health = & (Join-Path $bin 'psql.exe') -X -qAtc @'
+select (select count(*) from pg_constraint where contype='f' and not convalidated) = 0
+   and (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
+     where n.nspname='public' and c.relkind='r'
+       and (c.relname like 'learning_%' or c.relname in ('lesson_progress','student_mistakes','flashcard_reviews'))
+       and not c.relrowsecurity) = 0;
+'@
+      if ($LASTEXITCODE -ne 0 -or $health.Trim() -ne 't') {
+        throw "FK hoặc RLS sau migration local chưa đạt: $fileName."
+      }
+      Write-Output "Dry-run $fileName đạt: hash V1/V2, FK và RLS giữ đúng."
+    }
+    $v3Count = & (Join-Path $bin 'psql.exe') -X -qAtc @'
+select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
+where n.nspname='public' and c.relkind='r'
+  and (c.relname like 'learning_%' or c.relname in ('lesson_progress','student_mistakes','flashcard_reviews'));
+'@
+    if ($LASTEXITCODE -ne 0 -or [int]$v3Count -ne 19) {
+      throw 'Số bảng học tập sau dry-run không đúng 19 (gồm 2 bảng V2).'
+    }
+    Write-Output 'Dry-run bảy migration V3 trên bản sao local đạt; 17 bảng V3 bật RLS, dữ liệu V1/V2 không đổi.'
   }
 } finally {
   $stopped = -not $started

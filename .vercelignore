@@ -5,3 +5,4 @@ content/drafts/
 !.env.example
 test-results/
 playwright-report/
+supabase/.temp/

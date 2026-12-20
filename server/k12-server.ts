@@ -22,9 +22,10 @@ export function readServerConfig(): ServerConfig {
   let url: URL
   try { url = new URL(supabaseUrl) }
   catch { throw new ApiError(503, 'configuration_invalid', 'Cấu hình URL tài khoản học sinh không hợp lệ.') }
+  const localPort = process.env.K12_LOCAL_SUPABASE_PORT ?? '54321'
   const local = process.env.K12_ALLOW_LOCAL_SUPABASE === '1'
     && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)
-    && url.port === '54321'
+    && /^\d{2,5}$/.test(localPort) && url.port === localPort
   if ((!local && (url.protocol !== 'https:' || url.hostname !== k12Host))
     || url.pathname !== '/' || url.search || url.hash) {
     throw new ApiError(503, 'wrong_project', 'Dịch vụ tài khoản không trỏ tới Supabase K12.')
