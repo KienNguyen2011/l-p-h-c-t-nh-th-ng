@@ -91,7 +91,6 @@ begin
   if v_topic.id is null or v_lesson.id is null
     or v_topic.status not in ('draft','published') or v_lesson.status <> 'draft'
     or v_lesson.topic_id <> m.topic_id or btrim(v_lesson.body) = ''
-    or (v_topic.status = 'draft' and v_topic.title is distinct from m.preview_payload->>'title')
     or v_lesson.title is distinct from m.preview_payload->>'title'
     or v_lesson.summary is distinct from left(coalesce((select string_agg(value, ' ' order by ord)
       from jsonb_array_elements_text(coalesce(m.preview_payload->'objectives', '[]'::jsonb))

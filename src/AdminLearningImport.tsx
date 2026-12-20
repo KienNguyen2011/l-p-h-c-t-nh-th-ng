@@ -14,6 +14,14 @@ type Preview = { pkg: DraftPackage; existing: Existing; topicId: string | null; 
 type SavedPackage = { id: string; package_key: string; version: number; status: 'draft' | 'published'; lesson_body: string; preview_payload: DraftPackage }
 
 const same = (a: unknown, b: unknown) => String(a ?? '').trim().toLocaleLowerCase('vi') === String(b ?? '').trim().toLocaleLowerCase('vi')
+const topicTitles: Record<string, string> = {
+  N0: 'Kiến thức nền tảng', A1: 'Phương trình và hệ phương trình',
+  A2: 'Bất đẳng thức và bất phương trình', A3: 'Căn bậc hai và căn thức',
+  A4: 'Rút gọn biểu thức', A5: 'Hàm số và đồ thị',
+  A6: 'Phương trình bậc hai', A7: 'Hệ thức Viète',
+  S1: 'Thống kê', S2: 'Xác suất',
+}
+function topicTitleOf(pkg: DraftPackage) { return topicTitles[pkg.topic] ?? pkg.title }
 function checked<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message)
   return result.data as T
@@ -115,7 +123,7 @@ export default function AdminLearningImport({ onSaved }: { onSaved: () => Promis
       })) throw new Error('Bài luyện cùng tên đã xuất bản; hãy tạo gói mới để không sửa bài đã giao.')
       let topicId = current.topicId
       if (!topicId) {
-        const row = inserted(await client.from('learning_topics').insert({ code: pkg.topic, title: pkg.title,
+        const row = inserted(await client.from('learning_topics').insert({ code: pkg.topic, title: topicTitleOf(pkg),
           summary: pkg.objectives.join(' ').slice(0, 800), prerequisites: pkg.prerequisites }).select('id').single())
         topicId = row.id
       }
@@ -236,7 +244,7 @@ export default function AdminLearningImport({ onSaved }: { onSaved: () => Promis
     {error && <p role="alert" className="v2-message v2-message-error">{error}</p>}
     {message && <p role="status" className="v2-message">{message}</p>}
     {preview && <div className="admin-learning-preview"><h3>Xem trước: {preview.pkg.title}</h3>
-      <p>Mã gói {preview.pkg.id}, phiên bản {preview.pkg.version}, chuyên đề {preview.pkg.topic}. Kiểm chứng độc lập: {preview.pkg.verification.status}. {savedPackages.find((item) => item.id === savedPackageId)?.status === 'published' ? 'Đã xuất bản.' : 'Chưa duyệt.'}</p>
+      <p>Mã gói {preview.pkg.id}, phiên bản {preview.pkg.version}, chuyên đề {preview.pkg.topic} · {String(preview.existing.topics.find((item) => item.id === preview.topicId)?.title ?? topicTitleOf(preview.pkg))}. Kiểm chứng độc lập: {preview.pkg.verification.status}. {savedPackages.find((item) => item.id === savedPackageId)?.status === 'published' ? 'Đã xuất bản.' : 'Chưa duyệt.'}</p>
       <p>Nguồn: {sourceNote(preview.pkg)}</p>
       <ul><li>Bài giảng: {preview.lessonId ? 'đã có' : '1 mới'}</li>
         <li>Flashcard: {preview.cardsNew}/{preview.pkg.flashcards.length} mới</li>

@@ -282,7 +282,7 @@ try {
 
   phase = 'atomic learning package approval'
   const packageTopic = await as('authenticated', admin, null, () => one(
-    "insert into public.learning_topics(code,title) values ('B1','Bài kiểm thử') returning id"))
+    "insert into public.learning_topics(code,title) values ('B1','Chuyên đề kiểm thử') returning id"))
   const packageLesson = await as('authenticated', admin, null, () => one(
     "insert into public.learning_lessons(topic_id,title,body) values ($1,'Bài kiểm thử','Nội dung có lời giải rõ ràng.') returning id", [packageTopic.id]))
   const packageCard = await as('authenticated', admin, null, () => one(
