@@ -34,6 +34,7 @@ jobs:
           node tests/v3-quiz-kind.mjs
           node tests/v3-short-answer.mjs
           npx tsx --test tests/v3-draft-import.test.ts
+          npx tsx --test tests/v3-assessment-blueprint.test.ts
           npm run test:v2-api
       - uses: supabase/setup-cli@v3
         with:

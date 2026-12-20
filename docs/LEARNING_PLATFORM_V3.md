@@ -12,6 +12,8 @@ CMS cũng có tab **Bài tập** để soạn đề tự luận hoặc trả l�
 
 Tab **Nhập JSON** nhận một gói học liệu đã kiểm chứng độc lập, cho xem trước bài giảng, flashcard, câu hỏi, đáp án và lời giải. Hiện JSON nhận câu trắc nghiệm bốn lựa chọn; câu Đúng/Sai được soạn trên CMS. Trình nhập chặn gói có mục trùng (trừ mã chuyên đề) và chỉ tạo manifest khi đã ghi đủ nội dung nháp. Giáo viên mở lại manifest, xem toàn bộ gói và tích xác nhận trước khi bấm **Duyệt và xuất bản trọn gói**. RPC migration 08 đối chiếu nội dung/khóa đáp án và xuất bản trong một giao dịch; nếu lỗi không xuất bản mục nào. Ghi bản nháp vẫn chạy nhiều bước: nếu kết nối gián đoạn trước manifest, Admin cần kiểm tra và xử lý bản nháp dở riêng trước khi nhập lại. Gói A3 cũ có đáp án lộ trong Git bị từ chối. Chưa nhập các gói vào Supabase Production.
 
+Tab **Trắc nghiệm** nhận JSON cấu trúc bài đánh giá, đối chiếu mã gói/mã câu với ngân hàng câu hỏi đã duyệt cùng chuyên đề rồi điền sẵn mẫu tạo bài nháp. Thiếu câu hoặc trùng phiên bản sẽ chặn điền mẫu. Giáo viên kiểm tra lại từng câu trước khi lưu và duyệt; thao tác tải JSON không ghi dữ liệu. Bài tự luận được nêu trong blueprint phải giao riêng ở tab **Bài tập**.
+
 Các gói A1, A3, A4, A6, A7, S1 và S2 trong `content/drafts/` vẫn local, bị `.gitignore` loại trừ và **không tự đưa vào database**. A3-01 q1–q10 đã lộ đáp án trong lịch sử Git công khai, không dùng cho bài giao hoặc kiểm tra; A3-02 là gói mới. Các gói chưa có phê duyệt của giáo viên. Không sao chép PDF gốc hay hàng loạt câu hỏi từ ToanMath. Xem [danh mục gói để giáo viên duyệt](./V3_CONTENT_REVIEW_INDEX.md).
 
 ## Luồng dành cho học sinh
@@ -28,8 +30,8 @@ Migration V3 `20261209000006_lesson_progress.sql` lưu trạng thái bài học 
 
 ## Giới hạn và cổng tiếp theo
 
-- Mười lăm gói trong [danh mục duyệt](./V3_CONTENT_REVIEW_INDEX.md) có **15 bài học, 90 flashcard, 138 câu trắc nghiệm và 40 bài tự luận**, tất cả còn là nháp. Gói A3-01 riêng có 10 câu từng lộ đáp án, không tính vào ngân hàng câu hỏi. Một đánh giá đầu vào N0 và ba bài cuối chuyên đề A1/A4/S1 mới ở dạng blueprint tham chiếu câu hỏi, chưa được tạo/duyệt trong CMS.
+- Mười lăm gói trong [danh mục duyệt](./V3_CONTENT_REVIEW_INDEX.md) có **15 bài học, 90 flashcard, 138 câu trắc nghiệm và 40 bài tự luận**, tất cả còn là nháp. Gói A3-01 riêng có 10 câu từng lộ đáp án, không tính vào ngân hàng câu hỏi. Một đánh giá đầu vào N0 và ba bài cuối chuyên đề A1/A4/S1 mới ở dạng blueprint tham chiếu câu hỏi; CMS có thể dùng blueprint để điền mẫu sau khi gói nguồn được duyệt, chưa tạo/duyệt thành quiz trong database.
 - Đã triển khai trắc nghiệm bốn đáp án, câu Đúng/Sai (migration 07), tự luận và trả lời ngắn chấm tay (migration 10). Chấm câu Đúng/Sai dùng cùng RPC chấm tại database; hai lựa chọn cố định, đáp án chỉ hiện sau khi nộp. Migration 09 cho phép giáo viên đánh dấu quiz là luyện tập, kiểm tra cuối chuyên đề hoặc đánh giá đầu vào. Bốn bộ đánh giá trong đợt đầu còn là blueprint local, chưa được tạo/duyệt. Giao bài tự động theo quy tắc vẫn chưa có.
 - Nội dung trong CMS phải được giáo viên K12 duyệt riêng; kiểm tra tự động không thay thế xác minh toán học và bản quyền.
-- [CI Supabase Local trên commit `fef0100`](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/50506271091) đạt với migration 06, Auth/RLS học sinh giả, chấm bài và dump/restore. Bản vá giao diện xem trước sau commit này vẫn cần CI của commit tiếp theo. Build, lint và PGlite local chưa chứng minh triển khai cloud.
+- [CI Supabase Local trên commit `e097faf`](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/50632819009) đạt với migration 04–10, Auth/RLS học sinh giả, chấm bài và dump/restore. Tính năng điền mẫu bài đánh giá từ blueprint cần CI trên commit tiếp theo. Build, lint và PGlite local chưa chứng minh triển khai cloud.
 - Migration V3 là bổ sung nhưng chỉ chạy trên Production sau sao lưu, xác nhận khôi phục và phê duyệt riêng. Không merge main hoặc deploy Production trong giai đoạn này.

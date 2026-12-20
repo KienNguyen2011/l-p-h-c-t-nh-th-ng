@@ -22,7 +22,8 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
     body: 'Giải và thử lại.', estimated_minutes: 10, sort_order: 0, status: 'published' }
   let question = { id: questionId, topic_id: topicId, lesson_id: lessonId,
     stem: 'Giải 2x = 8.', options: ['x=2', 'x=3', 'x=4', 'x=5'],
-    question_type: 'multiple_choice', difficulty: 'CB', estimated_seconds: 90, tags: [], status: 'draft' }
+    question_type: 'multiple_choice', difficulty: 'CB', estimated_seconds: 90,
+    tags: ['a1-lesson-01/v1/q1'], status: 'draft' }
   let questionKey = { question_id: questionId, correct_index: 2,
     explanation: 'Chia hai vế cho 2 được x = 4; thử 2·4 = 8.', source_note: 'Câu giả cho test.' }
   let exercise = { id: exerciseId, lesson_id: lessonId, title: 'Giải ngắn',
@@ -116,6 +117,20 @@ test('CMS chỉ cho duyệt câu hỏi và bài tập sau khi lưu đúng bản 
   await questionCheck.check()
   await publishQuestion.click()
   await expect.poll(() => published).toEqual(['question'])
+
+  await page.getByRole('tab', { name: 'Trắc nghiệm' }).click()
+  const assessment = { assessments: [{ id: 'a1-final', title: 'Bài cuối chuyên đề A1', kind: 'topic_review',
+    minutes: 20, topic: 'A1', items: [{ packageId: 'a1-lesson-01', questionIds: ['q1'], exerciseIds: [] }],
+    reviewFocus: ['Phương trình'] }] }
+  await page.getByLabel('Tệp cấu trúc đánh giá').setInputFiles({
+    name: 'assessment.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(assessment)),
+  })
+  await expect(page.getByText('1 câu đã duyệt trong 1 câu tham chiếu.')).toBeVisible()
+  await page.getByRole('button', { name: 'Điền vào mẫu bài nháp' }).click()
+  await expect(page.getByLabel('Tên bài')).toHaveValue('Bài cuối chuyên đề A1')
+  await expect(page.getByLabel('Loại bài')).toHaveValue('topic_test')
+  await expect(page.getByLabel('Thời lượng gợi ý')).toHaveValue('20')
+  await expect(page.getByRole('checkbox', { name: /Tìm x biết 2x = 8/ })).toBeChecked()
 
   await page.getByRole('tab', { name: 'Bài tập' }).click()
   await page.getByRole('button', { name: 'Sửa/duyệt' }).click()

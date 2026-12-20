@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { LessonBody } from './components/MathText'
 import AdminExercises from './AdminExercises'
 import AdminExerciseGrading from './AdminExerciseGrading'
@@ -6,6 +6,7 @@ import AdminLearningImport from './AdminLearningImport'
 import { requireSupabase } from './lib/supabase'
 import { listStudentProfiles, type StudentProfileRow } from './lib/student-api'
 import { quizKindLabels, type LearningFlashcard, type LearningLesson, type LearningQuestion, type LearningQuiz, type LearningTopic, type QuizKind } from './lib/learning-api'
+import { parseAssessmentBlueprints, resolveAssessmentQuestions, type AssessmentBlueprint } from './lib/assessment-blueprint'
 import './admin-learning.css'
 
 type Status = 'draft' | 'published' | 'retired'
@@ -83,6 +84,8 @@ export default function AdminLearning() {
   const [quizKind, setQuizKind] = useState<QuizKind>('practice')
   const [quizMinutes, setQuizMinutes] = useState<10 | 15 | 20>(10)
   const [quizQuestionIds, setQuizQuestionIds] = useState<string[]>([])
+  const [assessmentBlueprints, setAssessmentBlueprints] = useState<AssessmentBlueprint[]>([])
+  const [assessmentId, setAssessmentId] = useState('')
   const [assignmentProfile, setAssignmentProfile] = useState('')
   const [assignmentAudience, setAssignmentAudience] = useState<'one' | 'group' | 'all'>('one')
   const [assignmentGroup, setAssignmentGroup] = useState<string[]>([])
@@ -98,6 +101,17 @@ export default function AdminLearning() {
     try { await task(); await reload(); setNotice(message) }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa lưu được. Anh thử lại nhé.') }
     finally { setBusy(false) }
+  }
+
+  async function chooseAssessmentFile(event: ChangeEvent<HTMLInputElement>) {
+    setAssessmentBlueprints([]); setAssessmentId(''); setError(''); setNotice('')
+    const file = event.target.files?.[0]
+    if (!file) return
+    try {
+      if (file.size > 100_000) throw new Error('Tệp đánh giá vượt giới hạn 100 KB.')
+      const assessments = parseAssessmentBlueprints(JSON.parse(await file.text()) as unknown)
+      setAssessmentBlueprints(assessments); setAssessmentId(assessments[0].id)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không đọc được tệp đánh giá.') }
   }
 
   function editLesson(lesson: Lesson) {
@@ -129,7 +143,8 @@ export default function AdminLearning() {
     }
     const client = requireSupabase()
     const payload = { topic_id: questionTopic, lesson_id: questionLesson || null,
-      stem: questionStem.trim(), options: normalized, question_type: questionType, difficulty, estimated_seconds: 90, tags: [] }
+      stem: questionStem.trim(), options: normalized, question_type: questionType, difficulty, estimated_seconds: 90,
+      tags: questionId ? (catalog?.questions.find((item) => item.id === questionId)?.tags ?? []) : [] }
     let id = questionId
     if (id) {
       check((await client.from('learning_questions').update(payload).eq('id', id)).error)
@@ -157,6 +172,10 @@ export default function AdminLearning() {
     savedQuestionKey.correct_index !== correctIndex ||
     savedQuestionKey.explanation !== explanation.trim() ||
     savedQuestionKey.source_note !== sourceNote.trim()
+
+  const selectedAssessment = assessmentBlueprints.find((item) => item.id === assessmentId)
+  const assessmentResolution = selectedAssessment && catalog
+    ? resolveAssessmentQuestions(selectedAssessment, catalog.topics, catalog.questions) : null
 
   if (!catalog) return <section className="v2-panel"><h1>Học liệu Toán 9</h1><p>{error || 'Đang tải...'}</p></section>
   return <div className="admin-learning"><div className="v2-page-heading"><span className="v2-kicker">KHO HỌC LIỆU K12</span><h1>Biên soạn và giao bài</h1>
@@ -242,6 +261,22 @@ export default function AdminLearning() {
         }, 'Đã duyệt câu hỏi. Nội dung và đáp án không còn sửa trực tiếp.')}>Duyệt câu hỏi</button></div>}</section>
       <section className="v2-panel"><h2>Ngân hàng câu hỏi</h2><ul className="admin-learning-list">{catalog.questions.map((question) => <li key={question.id}><div><strong>{question.stem}</strong><small>{catalog.topics.find((topic) => topic.id === question.topic_id)?.code} · {question.question_type === 'true_false' ? 'Đúng/Sai' : '4 lựa chọn'} · {question.difficulty} · {question.status}</small></div>
         {question.status === 'draft' && <button type="button" className="admin-secondary" onClick={() => editQuestion(question)}>Sửa/duyệt</button>}</li>)}</ul></section></div>}
+
+    {tab === 'quizzes' && <section className="v2-panel"><h2>Chuẩn bị bài đánh giá từ bản nháp JSON</h2>
+      <p>Chỉ dùng câu hỏi đã được giáo viên duyệt. Tệp này điền sẵn mẫu bên dưới; giáo viên xem lại rồi mới lưu bản nháp.</p>
+      <label>Tệp cấu trúc đánh giá<input type="file" accept=".json,application/json" onChange={(event) => void chooseAssessmentFile(event)} /></label>
+      {assessmentBlueprints.length > 0 && <div className="v2-stack-form"><label>Chọn bài đánh giá<select value={assessmentId} onChange={(event) => setAssessmentId(event.target.value)}>
+        {assessmentBlueprints.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        {selectedAssessment && assessmentResolution && <><p>{selectedAssessment.topic} · {selectedAssessment.minutes} phút · {assessmentResolution.ids.length} câu đã duyệt trong {selectedAssessment.items.reduce((total, item) => total + item.questionIds.length, 0)} câu tham chiếu.</p>
+          {selectedAssessment.reviewFocus.length > 0 && <p>Trọng tâm: {selectedAssessment.reviewFocus.join('; ')}.</p>}
+          {selectedAssessment.items.some((item) => item.exerciseIds.length) && <p>Đề còn tham chiếu bài tự luận; phần này cần giao riêng ở tab Bài tập.</p>}
+          {assessmentResolution.missing.length > 0 && <p role="alert">Chưa thể điền mẫu: {assessmentResolution.missing.join(', ')}. Hãy duyệt đủ gói học liệu trước.</p>}
+          <button type="button" className="admin-secondary" disabled={assessmentResolution.missing.length > 0} onClick={() => {
+            setQuizTopic(assessmentResolution.topicId ?? ''); setQuizTitle(selectedAssessment.title)
+            setQuizKind(selectedAssessment.kind); setQuizMinutes(selectedAssessment.minutes)
+            setQuizQuestionIds(assessmentResolution.ids); setNotice('Đã điền mẫu bài đánh giá. Anh kiểm tra lại rồi lưu bản nháp.')
+          }}>Điền vào mẫu bài nháp</button></>}
+      </div>}</section>}
 
     {tab === 'quizzes' && <div className="admin-learning-grid"><section className="v2-panel"><h2>Tạo bài luyện tập nháp</h2>
       <form className="v2-stack-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void run(async () => {
