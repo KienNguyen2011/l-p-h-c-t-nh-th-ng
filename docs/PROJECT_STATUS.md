@@ -1,5 +1,11 @@
 # Trạng thái dự án K12
 
+## 21/12/2026: V3 đã phát hành và có học liệu để sử dụng
+
+`main` và Vercel Production đã chạy ứng dụng V3 tại commit `5f95aa5` (deployment `dpl_6ZkqJRmmoXvwKnYEJkubTnUpHuDH`, `READY`). Supabase K12 đã áp dụng đủ bảy migration V3, history tổng cộng 10; 36 khảo sát V1, một Admin, 29 Auth user, 28 hồ sơ và trạng thái khảo sát mở được giữ nguyên. Đã nhập và xuất bản 15 gói: 10 chuyên đề, 15 bài giảng, 90 flashcard, 138 câu trắc nghiệm, 40 bài tự luận và 19 quiz (gồm bốn bài đánh giá từ blueprint). 16 script kiểm chứng đạt; A3-01 bị loại vì đáp án từng lộ. Hai tài khoản giả A/B đã kiểm thử Auth, phân quyền, bài làm/chấm điểm và giao diện Chrome 390 px; dữ liệu bài làm thử được dọn chính xác, tài khoản A/B được giữ lại. Bản backup cuối đã restore riêng thành công. Xem [biên bản phát hành V3](./V3_PRODUCTION_DEPLOYMENT_LOG.md).
+
+Phạm vi hiện có tập trung N0, A1–A7, S1–S2. G1–G5, M1, E1 và một số phần N0/A3 chưa có bài; không coi bộ này là toàn bộ chương trình Toán 9. Những mục bên dưới ghi lại mốc trước phát hành để tra cứu lịch sử.
+
 ## Cập nhật 20/12/2026: kiểm duyệt học liệu và cổng V3
 
 - `main`/Vercel Production vẫn phục vụ V2 `c012dd5`; Supabase K12 Production mới có ba migration V2. Chưa merge/deploy V3, chưa chạy migration V3 Production, chưa nhập nội dung Production. Vercel project/biến Production và Supabase project `aefwauddlaywblmnthhg` đã xác minh; K11 không bị tác động.

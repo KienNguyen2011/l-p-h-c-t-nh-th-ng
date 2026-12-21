@@ -1,6 +1,10 @@
 # Cổng triển khai K12 V3 Production
 
-**Lập ngày 20/12/2026. Trạng thái: chờ phê duyệt riêng.** Tài liệu này ghi kết quả đã kiểm tra và thứ tự phát hành đề xuất. Chưa chạy migration V3 trên Production, chưa merge `main`, chưa deploy V3 và chưa nhập học liệu Production.
+**Lập ngày 20/12/2026; cổng đã đóng thành công ngày 21/12/2026.** Chủ dự án đã phê duyệt migration, merge/deploy và xuất bản học liệu đạt kiểm chứng. Tài liệu dưới đây giữ lại các số đo và thứ tự phát hành **tại thời điểm lập cổng**; trạng thái hiện tại ở [biên bản Production V3](./V3_PRODUCTION_DEPLOYMENT_LOG.md).
+
+## Kết quả đóng cổng ngày 21/12/2026
+
+Bảy migration `20261209000004`–`000010` đã áp dụng tuần tự trên đúng Supabase K12; mỗi bước giữ nguyên fingerprint Auth/V1/V2, 36 khảo sát, một Admin, khảo sát mở, FK và RLS. `main`/Vercel Production đã chạy commit `5f95aa5` với CI đạt. 15 gói nguyên bản và bốn quiz đánh giá đã xuất bản sau kiểm chứng; A3-01 bị loại. Hai tài khoản giả A/B đã kiểm thử đăng nhập, RLS và luồng học/chấm điểm; dữ liệu bài làm thử đã dọn. Backup cuối sau phát hành đã restore riêng thành công. Chi tiết, số lượng và giới hạn nội dung xem biên bản trên.
 
 ## Đích triển khai và điểm xuất phát
 
@@ -45,4 +49,4 @@ Archive lúc 14:21 UTC là bằng chứng dry run, **không phải backup có th
 - Bản sao lưu chứng minh khả năng khôi phục tại mốc trên, không bảo đảm dữ liệu mới sau mốc. Sao lưu lại ngay trước migration. Kế hoạch quay về V2 là rollback **website**, không phải xóa schema hay restore đè.
 - Chất lượng học liệu cần giáo viên duyệt. Hình học và nội dung nâng cao còn thiếu, nên phát hành V3 đầu tiên chỉ là bộ học liệu từng phần, không tuyên bố phủ hết Toán 9.
 
-**Điểm dừng hiện tại:** chờ chủ dự án xem kết quả/CI của commit mới và phê duyệt cụ thể migration V3 Production, merge/deploy V3, rồi nhập học liệu Production. Không gộp các quyền này từ lời nhắc chuẩn bị.
+**Trạng thái cuối:** các quyền phát hành đã được chủ dự án cấp trong yêu cầu ngày 21/12/2026 và đã thực hiện. Những bước chờ phê duyệt ở trên là bản kế hoạch lịch sử, không còn là điểm dừng hiện tại.

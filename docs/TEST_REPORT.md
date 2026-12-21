@@ -1,5 +1,18 @@
 # Báo cáo kiểm thử K12
 
+## 21/12/2026: nghiệm thu V3 Production
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| Bảy migration V3 | `20261209000004`–`000010` áp dụng tuần tự trên đúng K12; sau mỗi bước fingerprint Auth/V1/V2, 36 khảo sát, Admin, trạng thái mở, FK và RLS đạt. History cuối 10. |
+| Git/Vercel | Ứng dụng V3 commit `5f95aa5`, [CI đạt](https://github.com/KienNguyen2011/l-p-h-c-t-nh-th-ng/actions/runs/50638892967), deployment Production `dpl_6ZkqJRmmoXvwKnYEJkubTnUpHuDH` `READY`, alias chính đúng. Routes chính 200, Functions GET 405 JSON, POST đổi mật khẩu giả thành công; cửa sổ runtime log lỗi/fatal 15 phút không có bản ghi. |
+| Học liệu | 16 script kiểm chứng, parser, trùng câu và 52 công thức KaTeX đạt. 15 gói xuất bản: 10 chuyên đề, 15 bài, 90 flashcard, 138 câu + key riêng, 40 tự luận + key riêng, 15 quiz luyện tập. Bốn quiz đánh giá 8 câu/bài chỉ tạo sau khi đủ 8/8 câu duyệt; tổng 19 quiz/170 mục câu. A3-01 bị loại. |
+| Học sinh A/B Production | Cả hai đăng nhập Auth và Chrome 390 px được; route học sinh sau refresh, bài học, KaTeX, flashcard, bài tập, quiz, sổ lỗi và tiến độ hiển thị, không tràn ngang. A/B chỉ thấy hồ sơ riêng. A nộp quiz 8 câu, server chấm 1,25/10; trước nộp không xem lời giải, sau nộp nhận đủ; nộp lại không đổi điểm. B không xem bài A; A không sửa điểm/đọc key. |
+| Tự luận/Admin | A nộp tự luận giả; Admin xem/chấm tay 0/10 có nhãn TEST, xem bài trắc nghiệm và lỗi sai, giao bài 10 phút. B không đọc bài hoặc tiến độ A. Các bản ghi V3 thử có ID ở manifest local, đã dọn trong giao dịch có guard; A/B và dữ liệu V2 giữ nguyên. |
+| V1 và backup | Khảo sát V1 còn mở, 36 bản, một Admin; không gửi khảo sát giả. Backup cuối `k12-v3-final-20261221T090617Z.dump` SHA256 `1F3BD7AB49C4122C6331ADF7F444D60848A2E91908BDC2F3BA8D29F934C7EA4A` restore thành công trên PostgreSQL riêng. 29 Auth user/identity, 28 hồ sơ, 68 FK validate, 41 bảng RLS, 55 policy. |
+
+Chi tiết và các phần học liệu còn thiếu: [biên bản phát hành V3](./V3_PRODUCTION_DEPLOYMENT_LOG.md). Các mục bên dưới là kết quả tại mốc trước phát hành, giữ để tra cứu lịch sử.
+
 ## Bổ sung 20/12/2026: cổng nội dung và phát hành V3
 
 | Hạng mục | Kết quả |
