@@ -160,8 +160,8 @@ export default function StudentLearning({ bundle }: { bundle: StudentBundle }) {
 
   return <>
     <div className="student-page-heading"><span className="student-kicker">GÓC HỌC TẬP K12</span>
-      <h1>Học từng chút một, em nhé</h1>
-      <p>Bài học và câu hỏi ở đây đã được anh duyệt. Em có thể học thêm ngoài thời lượng gợi ý.</p>
+      <h1>Vào học giữ chuỗi</h1>
+      <p>Nếu có nội dung hay câu hỏi nào bị sai thì báo lại lên anh, ngoài ra em có thể học thêm ngoài thời lượng gợi ý</p>
     </div>
     <section className="student-panel"><h2>Khung {minutes} phút hôm nay</h2>
       <div className="student-plan"><div className="student-stat"><span>Lý thuyết</span><strong>{plan.theory} phút</strong></div><div className="student-stat"><span>Trắc nghiệm</span><strong>{plan.quiz} phút</strong></div><div className="student-stat"><span>Bài tập</span><strong>{plan.exercise} phút</strong></div><div className="student-stat"><span>Tổng kết</span><strong>{plan.review} phút</strong></div></div>
